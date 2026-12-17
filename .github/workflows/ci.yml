@@ -20,7 +20,8 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci
-      - run: npm run lint
+      # Compile first: it generates the contract types that lint and the TypeScript check need.
       - run: npm run compile
+      - run: npm run lint
       - run: npm run build:ts
       - run: npm run test:coverage
