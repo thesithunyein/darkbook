@@ -8,6 +8,9 @@ const darkbookTasks: HardhatPlugin = definePlugin({
     task('accounts', 'Prints the accounts exposed by the selected network')
       .setAction(() => import('./actions/accounts.js'))
       .build(),
+    task('darkbook:limits', "Reads Zama's HCU limits on this network and recommends a match window")
+      .setAction(() => import('./actions/limits.js'))
+      .build(),
   ],
 });
 

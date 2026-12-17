@@ -35,9 +35,9 @@
     "prettier:write": "prettier --write \"**/*.{js,json,md,ts,yml}\"",
     "test": "hardhat test",
     "test:coverage": "hardhat test --coverage",
-    "deploy:bscTestnet": "hardhat ignition deploy --network bscTestnet ignition/modules/DarkBook.ts",
-    "deploy:bscTestnet:cusdc": "hardhat ignition deploy --network bscTestnet ignition/modules/DarkBookCUSDC.ts",
-    "verify:bscTestnet": "hardhat verify --network bscTestnet"
+    "deploy:bscTestnet": "hardhat ignition deploy --network bscTestnet ignition/modules/DarkBook.ts --parameters ignition/parameters/bscTestnet.json",
+    "verify:bscTestnet": "hardhat ignition verify chain-97",
+    "limits:bscTestnet": "hardhat darkbook:limits --network bscTestnet"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

@@ -65,15 +65,22 @@ If your machine cannot download the Solidity compiler, use the bundled solcjs:
 
 ## Deploy to BSC testnet
 
+Step-by-step guide: [docs/DEPLOY.md](docs/DEPLOY.md). In short:
+
 ```bash
 npx hardhat keystore set BSC_TESTNET_RPC_URL
 npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY   # a testnet-only key
 npx hardhat keystore set BSCSCAN_API_KEY
-
-npm run deploy:bscTestnet          # deploys cDBK + cTUSD test tokens and DarkBook
-# or, quoting in Zama's official cUSDCMock:
-npm run deploy:bscTestnet:cusdc
+npm run limits:bscTestnet    # reads Zama's HCU limits on chain 97, recommends a match window
+npm run deploy:bscTestnet    # deploys cDBK + cTUSD test tokens and DarkBook
+npm run verify:bscTestnet
 ```
+
+| Contract            | BSC testnet address |
+| ------------------- | ------------------- |
+| DarkBook            | _not deployed yet_  |
+| cDBK (base, test)   | _not deployed yet_  |
+| cTUSD (quote, test) | _not deployed yet_  |
 
 ## Credits
 
