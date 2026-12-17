@@ -33,9 +33,27 @@ export async function setup() {
     return [externalEuint64, inputProof] as const;
   };
 
-  /** User-decrypt a euint64 handle owned by `contract`. */
-  const dec64 = (handle: Hex, contract: Address, user: Address) =>
-    fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: contract, userAddress: user });
+  /**
+   * User-decrypt a euint64 handle owned by `contract`.
+   *
+   * A decryption permit must not start in the future according to two clocks: the SDK checks
+   * the machine's wall clock, and the (mock) KMS checks the chain's latest block time. On a
+   * local test chain these drift apart: block time only moves when a block is mined, and it
+   * runs ahead of the wall clock when many transactions land in the same second. Starting the
+   * permit at the earlier of the two clocks satisfies both. (Without this, decryption was flaky
+   * on slower machines.)
+   */
+  const dec64 = async (handle: Hex, contract: Address, user: Address) => {
+    const { timestamp: chainNow } = await publicClient.getBlock();
+    const wallNow = BigInt(Math.floor(Date.now() / 1000));
+    const startTimestamp = (chainNow < wallNow ? chainNow : wallNow) - 1n;
+    return fhevm.helpers.decryptUint64({
+      euint64: handle,
+      contractAddress: contract,
+      userAddress: user,
+      options: { validity: { startTimestamp, durationDays: 1 } },
+    });
+  };
 
   const vaultBalance = async (user: Address, token: Address, as: Address = user) =>
     dec64(await vault.read.balanceOf([user, token]), vault.address, as);
