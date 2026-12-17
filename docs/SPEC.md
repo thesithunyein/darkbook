@@ -1,6 +1,7 @@
 # DarkBook — Specification and Threat Model
 
-Status: v0.1 (Steps 1–3 built: vault and test tokens. Order book and matching designed here, built in Steps 4–5.)
+Status: v0.2 (Steps 1–4 built: vault, test tokens, placing/cancelling/expiring orders. Matching designed here, built in
+Step 5.)
 
 ## 1. What DarkBook is
 
@@ -20,7 +21,7 @@ front-run or revealing their strategy.
      ▼
  ┌──────────────────────────── DarkBook ────────────────────────────┐
  │ DarkBookVault        encrypted balances per user and token        │  Step 3 (done)
- │ DarkBook (extends)   encrypted orders, matching, settlement      │  Steps 4–5
+ │ DarkBook (extends)   encrypted orders (done), matching (Step 5)  │  Steps 4–5
  └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -47,22 +48,26 @@ front-run or revealing their strategy.
 2. The vault removes the amount only if fully available (`select(requested <= balance, requested, 0)`), then sends
    it with `confidentialTransfer`. Asking for too much moves zero and still succeeds.
 
-### 3.3 Place order (Step 4–5)
+### 3.3 Place order (built; matching added in Step 5)
 
-`placeOrder(side, encPrice, encSize, proofs)` where `side` is Buy or Sell.
+`placeOrder(side, encPrice, encSize, inputProof, ttl)`. `side` (Buy/Sell) and `ttl` are public; price and size are
+encrypted together in the browser with one proof.
 
-1. **Lock funds.** Sell locks `size × LOT` base units. Buy locks `size × price` quote units. Locking uses the vault's
-   `_debitUpTo`: if funds are insufficient, the order is locked with size zero (it rests as an empty order and can
-   never fill). No revert, no visible difference.
-2. **Match.** The new order is compared against a window of up to `MATCH_WINDOW = 4` resting orders on the opposite
-   side (section 4).
-3. **Rest.** Whatever is left stays on the book as a resting order.
+1. **Bounds.** `size ≤ MAX_LOTS (1e9)` and `price ≤ MAX_PRICE (1e9)`, checked on encrypted values. This guarantees
+   `size × price ≤ 1e18 < 2^64`, so the encrypted multiplication can never overflow and lock too little.
+2. **Lock funds.** Sell locks `size × lotSize` base units. Buy locks `size × price` quote units. If the order is out
+   of bounds or the balance is too small, nothing is locked and the order rests with size zero (it can never fill).
+   No revert, same events, same FHE operations: tested.
+3. **Match** (Step 5). The new order is compared against a window of up to `MATCH_WINDOW = 4` resting orders on the
+   opposite side (section 4).
+4. **Rest.** Whatever is left stays on the book.
 
-### 3.4 Cancel and expiry (Step 4)
+### 3.4 Cancel and expiry (built)
 
-- `cancelOrder(id)`: owner only. Refunds the encrypted remainder to the owner's vault balance.
-- Every order has a public expiry (`expiresAt`, max TTL e.g. 24 h). After expiry anyone may call `sweep(id)`, which
-  refunds the remainder to the owner and removes the order from the book.
+- `cancelOrder(id)`: owner only. Refunds the encrypted locked amount to the owner's vault balance and removes the
+  order from the book. A cancel looks the same whether the order was filled, partly filled or empty.
+- Every order has a public expiry: `ttl` between 1 second and `MAX_TTL` (7 days). After expiry anyone may call
+  `sweep(id)`, which refunds the owner (never the caller) and removes the order.
 
 ## 4. Matching rules
 
@@ -159,10 +164,13 @@ Limits (Zama defaults, read on-chain from `HCULimit`): 20,000,000 HCU per transa
 
 Measured (local mock, `fhevm.computeTransactionHCU`):
 
-| Function   | HCU total | HCU depth | % of tx limit |
-| ---------- | --------- | --------- | ------------- |
-| `deposit`  | 748,096   | 369,000   | 3.7%          |
-| `withdraw` | 1,276,064 | 735,000   | 6.4%          |
+| Function            | HCU total | HCU depth | % of tx limit |
+| ------------------- | --------- | --------- | ------------- |
+| `deposit`           | 748,096   | 369,000   | 3.7%          |
+| `withdraw`          | 1,301,096 | 760,000   | 6.5%          |
+| `placeOrder` (Sell) | 1,074,064 | 756,000   | 5.4%          |
+| `placeOrder` (Buy)  | 1,305,064 | 987,000   | 6.5%          |
+| `cancelOrder`       | 162,032   | 162,000   | 0.8%          |
 
 Estimated per match step from Zama's euint64 cost table: ge/le 152k, min 219k, select 55k, mul 596k, scalar mul
 365k, 2–4 add/sub at 162k → about 2.5M HCU. Four steps ≈ 10M HCU total (50%). The taker's remaining size is the only

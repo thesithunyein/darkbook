@@ -6,6 +6,11 @@ export const UNIT = 1_000_000n;
 export const FAUCET_CAP = 1_000_000n * UNIT;
 /** Operator approval far in the future (uint48). */
 export const FOREVER = 2n ** 48n - 1n;
+/** Base units per lot used in tests: 0.01 token. */
+export const LOT = 10_000n;
+export const BUY = 0;
+export const SELL = 1;
+export const HOUR = 3600n;
 
 export async function setup() {
   const connection = await network.create();
@@ -15,7 +20,8 @@ export async function setup() {
 
   const base = await viem.deployContract('DarkBookTestToken', ['DarkBook Test Token', 'cDBK', FAUCET_CAP]);
   const quote = await viem.deployContract('DarkBookTestToken', ['Test USD', 'cTUSD', FAUCET_CAP]);
-  const vault = await viem.deployContract('DarkBookVault', [base.address, quote.address]);
+  // DarkBook extends DarkBookVault, so one deployment covers both the vault and the order book.
+  const vault = await viem.deployContract('DarkBook', [base.address, quote.address, LOT]);
 
   /** Encrypt a uint64 for `contract`, bound to `user`. */
   const enc64 = async (value: bigint, contract: Address, user: Address) => {
@@ -44,8 +50,7 @@ export async function setup() {
     await t.write.setOperator([vault.address, Number(FOREVER)]);
   };
 
-  const vaultAs = (user: typeof alice) =>
-    viem.getContractAt('DarkBookVault', vault.address, { client: { wallet: user } });
+  const vaultAs = (user: typeof alice) => viem.getContractAt('DarkBook', vault.address, { client: { wallet: user } });
 
   const deposit = async (user: typeof alice, token: Address, amount: bigint) => {
     const v = await vaultAs(user);
@@ -59,8 +64,45 @@ export async function setup() {
     return publicClient.waitForTransactionReceipt({ hash });
   };
 
+  /** Encrypt price and size together (one proof), as the frontend will. */
+  const encOrder = async (price: bigint, size: bigint, user: Address) => {
+    const { encryptedValues, inputProof } = await fhevm.client.encryptValues({
+      values: [
+        { type: 'euint64', value: price },
+        { type: 'euint64', value: size },
+      ],
+      contractAddress: vault.address,
+      userAddress: user,
+    });
+    return [encryptedValues[0], encryptedValues[1], inputProof] as const;
+  };
+
+  const placeOrder = async (user: typeof alice, side: number, price: bigint, size: bigint, ttl = HOUR) => {
+    const v = await vaultAs(user);
+    const [encPrice, encSize, proof] = await encOrder(price, size, user.account.address);
+    const hash = await v.write.placeOrder([side, encPrice, encSize, proof, ttl]);
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const id = (await vault.read.nextOrderId()) - 1n;
+    return { receipt, id };
+  };
+
+  /** Decrypt an order's price, remaining and locked as `as`. */
+  const readOrder = async (id: bigint, as: Address) => {
+    const order = await vault.read.getOrder([id]);
+    return {
+      ...order,
+      clearPrice: await dec64(order.price, vault.address, as),
+      clearRemaining: await dec64(order.remaining, vault.address, as),
+      clearLocked: await dec64(order.locked, vault.address, as),
+    };
+  };
+
   return {
     connection,
+    networkHelpers: connection.networkHelpers,
+    encOrder,
+    placeOrder,
+    readOrder,
     viem,
     fhevm,
     publicClient,

@@ -3,8 +3,11 @@ import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
 /** 1M tokens (6 decimals) per faucet call. */
 export const FAUCET_CAP = 1_000_000n * 1_000_000n;
 
+/** Base units per lot: 0.01 cDBK (6 decimals). */
+export const LOT_SIZE = 10_000n;
+
 /**
- * Deploys the DarkBook vault with two faucet test tokens:
+ * Deploys DarkBook with two faucet test tokens:
  *   cDBK  (base)  — the asset being traded
  *   cTUSD (quote) — the asset prices are quoted in
  *
@@ -15,7 +18,7 @@ export default buildModule('DarkBook', (m) => {
     id: 'BaseToken',
   });
   const quoteToken = m.contract('DarkBookTestToken', ['Test USD', 'cTUSD', FAUCET_CAP], { id: 'QuoteToken' });
-  const vault = m.contract('DarkBookVault', [baseToken, quoteToken]);
+  const darkbook = m.contract('DarkBook', [baseToken, quoteToken, LOT_SIZE]);
 
-  return { baseToken, quoteToken, vault };
+  return { baseToken, quoteToken, darkbook };
 });

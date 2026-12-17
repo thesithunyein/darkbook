@@ -9,8 +9,8 @@ keeper, no public "matched" flag. Only the two counterparties can decrypt what t
 Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 (Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
 
-> Status: work in progress. Steps 1–3 done (project setup, specification, confidential vault). Order book and
-> matching are next.
+> Status: work in progress. Done: confidential vault, encrypted limit orders (place, cancel, expiry). Next: matching
+> encrypted orders against each other.
 
 ## Why it needs confidentiality
 
@@ -43,7 +43,7 @@ Requires Node.js ≥ 22.
 ```bash
 npm install
 npm run compile
-npm test               # 22 tests, local FHE mock
+npm test               # 39 tests, local FHE mock
 npm run test:coverage
 ```
 
@@ -57,7 +57,7 @@ npx hardhat keystore set BSC_TESTNET_RPC_URL
 npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY   # a testnet-only key
 npx hardhat keystore set BSCSCAN_API_KEY
 
-npm run deploy:bscTestnet          # deploys cDBK + cTUSD test tokens and the vault
+npm run deploy:bscTestnet          # deploys cDBK + cTUSD test tokens and DarkBook
 # or, quoting in Zama's official cUSDCMock:
 npm run deploy:bscTestnet:cusdc
 ```

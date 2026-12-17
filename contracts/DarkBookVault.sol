@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
@@ -145,18 +145,36 @@ contract DarkBookVault is ZamaMultiChainConfig, ReentrancyGuardTransient {
     /// @dev Removes `requested` from the balance if it is fully available, otherwise removes
     ///      zero. Always runs the same FHE operations. Returns the amount actually removed.
     function _debitUpTo(address user, address token, euint64 requested) internal returns (euint64 taken) {
+        (, taken) = _tryDebit(user, token, requested, FHE.asEbool(true));
+    }
+
+    /// @dev Removes `requested` only if `allowed` is true and the balance covers it; otherwise
+    ///      removes zero. Returns whether the debit happened and the amount removed.
+    ///      Always runs the same FHE operations.
+    function _tryDebit(
+        address user,
+        address token,
+        euint64 requested,
+        ebool allowed
+    ) internal returns (ebool ok, euint64 taken) {
         euint64 balance = _balances[user][token];
-        taken = FHE.select(FHE.le(requested, balance), requested, FHE.asEuint64(0));
+        ok = FHE.and(allowed, FHE.le(requested, balance));
+        taken = FHE.select(ok, requested, FHE.asEuint64(0));
         _storeBalance(user, token, FHE.sub(balance, taken));
+    }
+
+    /// @dev Grants decryption of `value` to `user` and the user's auditor (if any).
+    function _allowUserAndAuditor(euint64 value, address user) internal {
+        FHE.allow(value, user);
+        address auditor = auditorOf[user];
+        if (auditor != address(0)) FHE.allow(value, auditor);
     }
 
     /// @dev Stores a balance handle and grants access to the vault, the owner and the auditor.
     function _storeBalance(address user, address token, euint64 value) private {
         _balances[user][token] = value;
         FHE.allowThis(value);
-        FHE.allow(value, user);
-        address auditor = auditorOf[user];
-        if (auditor != address(0)) FHE.allow(value, auditor);
+        _allowUserAndAuditor(value, user);
     }
 
     function _grantIfInitialized(euint64 value, address account) private {
