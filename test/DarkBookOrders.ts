@@ -32,13 +32,20 @@ void describe('DarkBook orders', function () {
   void describe('deployment', function () {
     void it('rejects a zero or oversized lot size', async function () {
       const t = await setup();
-      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, 0n]));
-      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, 2n ** 63n]));
+      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, 0n, 4n]));
+      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, 2n ** 63n, 4n]));
+    });
+
+    void it('rejects a match window of zero or above the maximum', async function () {
+      const t = await setup();
+      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, LOT, 0n]));
+      await assert.rejects(t.viem.deployContract('DarkBook', [t.base.address, t.quote.address, LOT, 5n]));
     });
 
     void it('exposes its parameters', async function () {
       const t = await setup();
       assert.equal(await t.vault.read.lotSize(), LOT);
+      assert.equal(await t.vault.read.matchWindow(), 4n);
       assert.equal(await t.vault.read.MAX_LOTS(), MAX_LOTS);
       assert.equal(await t.vault.read.MAX_PRICE(), MAX_PRICE);
       assert.equal(await t.vault.read.MAX_TTL(), MAX_TTL);
@@ -113,7 +120,7 @@ void describe('DarkBook orders', function () {
       // MAX_LOTS × MAX_PRICE = 1e18 quote units; fund just that.
       const need = MAX_LOTS * MAX_PRICE;
       const quote = await t.viem.deployContract('DarkBookTestToken', ['Big', 'cBIG', need]);
-      const book = await t.viem.deployContract('DarkBook', [t.base.address, quote.address, LOT]);
+      const book = await t.viem.deployContract('DarkBook', [t.base.address, quote.address, LOT, 4n]);
       const q = await t.viem.getContractAt('DarkBookTestToken', quote.address, { client: { wallet: t.alice } });
       await q.write.faucet([need]);
       await q.write.setOperator([book.address, 2 ** 40]);

@@ -22,8 +22,11 @@ import {DarkBookVault} from "./DarkBookVault.sol";
 ///         Invalid or unfunded orders never revert: they are recorded with size zero, look exactly
 ///         like a funded order from outside, and can never fill.
 ///
-///         Matching (encrypted price vs encrypted price, no decryption) is added in Step 5; see
-///         docs/SPEC.md section 4.
+///         Matching: a new order is compared against up to `matchWindow` resting orders on the
+///         opposite side, chosen round-robin. Each step compares the two encrypted prices, computes
+///         an encrypted fill and settles it at the resting (maker) order's price by moving
+///         encrypted balances. Nothing is decrypted and nothing branches on encrypted values, so a
+///         step that fills and a step that does not look identical. See docs/SPEC.md section 4.
 contract DarkBook is DarkBookVault {
     enum Side {
         Buy,
@@ -48,9 +51,18 @@ contract DarkBook is DarkBookVault {
     uint64 public constant MAX_PRICE = 1e9;
     /// @notice Longest allowed order lifetime.
     uint64 public constant MAX_TTL = 7 days;
+    /// @notice Upper bound for `matchWindow`. Four steps use about 54% of Zama's default HCU
+    ///         per transaction and 63% of the depth limit; three steps use 42% and 55%.
+    ///         See docs/SPEC.md section 9.
+    uint256 public constant MAX_MATCH_WINDOW = 4;
+    /// @notice Most book entries looked at per placement (own and expired orders are skipped).
+    uint256 public constant MAX_SCAN = 16;
 
     /// @notice Base-token units per lot.
     uint64 public immutable lotSize;
+    /// @notice Most resting orders a new order is matched against (1..MAX_MATCH_WINDOW).
+    ///         Set at deployment so it can follow the HCU limits of the target network.
+    uint256 public immutable matchWindow;
 
     uint256 private _nextOrderId = 1;
     mapping(uint256 id => Order) private _orders;
@@ -59,25 +71,36 @@ contract DarkBook is DarkBookVault {
     mapping(Side side => uint256[]) private _book;
     /// @dev id => index in its side's list, plus one (0 = not listed).
     mapping(uint256 id => uint256) private _bookIndex;
+    /// @dev Round-robin position per side: where the next match window starts.
+    mapping(Side side => uint256) private _cursor;
 
     event OrderPlaced(uint256 indexed id, address indexed owner, Side side, uint64 expiresAt);
     event OrderCancelled(uint256 indexed id);
     event OrderExpired(uint256 indexed id);
+    event ExcessReleased(uint256 indexed id);
+    /// @notice One match step. Emitted whether or not anything filled. The amounts are
+    ///         encrypted handles that only the two counterparties (and their auditors) can decrypt.
+    event Matched(uint256 indexed takerId, uint256 indexed makerId, euint64 fillLots, euint64 quoteAmount);
 
     error InvalidLotSize();
+    error InvalidMatchWindow(uint256 matchWindow);
     error InvalidTtl(uint64 ttl);
     error OrderNotLive(uint256 id);
     error NotOrderOwner(uint256 id);
     error OrderNotExpired(uint256 id, uint64 expiresAt);
+    error NotABuyOrder(uint256 id);
 
     constructor(
         IERC7984 baseToken_,
         IERC7984 quoteToken_,
-        uint64 lotSize_
+        uint64 lotSize_,
+        uint256 matchWindow_
     ) DarkBookVault(baseToken_, quoteToken_) {
         // lotSize * MAX_LOTS must fit in uint64.
         require(lotSize_ != 0 && lotSize_ <= type(uint64).max / MAX_LOTS, InvalidLotSize());
+        require(matchWindow_ != 0 && matchWindow_ <= MAX_MATCH_WINDOW, InvalidMatchWindow(matchWindow_));
         lotSize = lotSize_;
+        matchWindow = matchWindow_;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -108,6 +131,8 @@ contract DarkBook is DarkBookVault {
         uint64 expiresAt = uint64(block.timestamp) + ttl;
         _storeOrder(id, side, expiresAt, price, remaining, locked);
         emit OrderPlaced(id, msg.sender, side, expiresAt);
+
+        _match(id);
     }
 
     /// @notice Cancel a live order and return its locked funds to your vault balance.
@@ -118,6 +143,24 @@ contract DarkBook is DarkBookVault {
 
         _closeOrder(id, order);
         emit OrderCancelled(id);
+    }
+
+    /// @notice Return a buy order's price improvement to your vault balance.
+    /// @dev A buy order locks size * its own limit price, but fills settle at the (lower or
+    ///      equal) maker price, so the order can hold more than it still needs. This releases
+    ///      everything above remaining * price. Kept out of `placeOrder` so matching stays well
+    ///      inside Zama's per-transaction HCU depth limit; the frontend calls it after a fill,
+    ///      and cancel/sweep return the full locked amount anyway. Safe to call any time.
+    function releaseExcess(uint256 id) external nonReentrant {
+        Order storage order = _orders[id];
+        require(order.live, OrderNotLive(id));
+        require(order.owner == msg.sender, NotOrderOwner(id));
+        require(order.side == Side.Buy, NotABuyOrder(id));
+
+        euint64 stillNeeded = FHE.mul(order.remaining, order.price);
+        _credit(order.owner, address(quoteToken), FHE.sub(order.locked, stillNeeded));
+        _setLocked(order, stillNeeded);
+        emit ExcessReleased(id);
     }
 
     /// @notice Close an expired order. Anyone may call this; the funds go back to the owner's
@@ -149,6 +192,12 @@ contract DarkBook is DarkBookVault {
     /// @notice Number of live orders on one side.
     function liveOrderCount(Side side) external view returns (uint256) {
         return _book[side].length;
+    }
+
+    /// @notice Where the next match window starts on `side` (index into liveOrders(side),
+    ///         modulo its length).
+    function cursorOf(Side side) external view returns (uint256) {
+        return _cursor[side];
     }
 
     /// @notice Id that the next order will get.
@@ -204,6 +253,60 @@ contract DarkBook is DarkBookVault {
         _setRemaining(order, remaining);
         _setLocked(order, locked);
         _listOrder(id, side);
+    }
+
+    /// @dev Matches a new order against up to `matchWindow` live resting orders on the opposite
+    ///      side, starting at that side's cursor. Which orders are visited depends only on
+    ///      public data (book order, owners, expiry), never on encrypted values.
+    function _match(uint256 takerId) private {
+        Order storage taker = _orders[takerId];
+        Side makerSide = taker.side == Side.Buy ? Side.Sell : Side.Buy;
+        uint256[] storage list = _book[makerSide];
+        uint256 length = list.length;
+        if (length == 0) return;
+
+        uint256 start = _cursor[makerSide] % length;
+        uint256 scanned;
+        uint256 steps;
+        while (steps < matchWindow && scanned < length && scanned < MAX_SCAN) {
+            uint256 makerId = list[(start + scanned) % length];
+            scanned++;
+            Order storage maker = _orders[makerId];
+            if (maker.owner == taker.owner || block.timestamp >= maker.expiresAt) continue;
+            _matchStep(takerId, taker, makerId, maker);
+            steps++;
+        }
+        _cursor[makerSide] = start + scanned;
+    }
+
+    /// @dev One match step between a new (taker) order and a resting (maker) order.
+    ///      fill = remaining overlap if the prices cross, else 0. Settles at the maker's price.
+    ///      Underflow is impossible: fill <= both remainders, and each side's locked amount
+    ///      always covers its remainder at the settlement price (maker price <= buyer's limit).
+    ///      A buy taker may end up holding more than it needs; see `releaseExcess`.
+    function _matchStep(uint256 takerId, Order storage taker, uint256 makerId, Order storage maker) private {
+        bool takerBuys = taker.side == Side.Buy;
+        ebool crosses = takerBuys ? FHE.ge(taker.price, maker.price) : FHE.le(taker.price, maker.price);
+        euint64 fill = FHE.select(crosses, FHE.min(taker.remaining, maker.remaining), FHE.asEuint64(0));
+        euint64 quoteAmount = FHE.mul(fill, maker.price);
+        euint64 baseAmount = FHE.mul(fill, lotSize);
+
+        _setRemaining(taker, FHE.sub(taker.remaining, fill));
+        _setRemaining(maker, FHE.sub(maker.remaining, fill));
+
+        (Order storage buyer, Order storage seller) = takerBuys ? (taker, maker) : (maker, taker);
+        _setLocked(buyer, FHE.sub(buyer.locked, quoteAmount));
+        _setLocked(seller, FHE.sub(seller.locked, baseAmount));
+        _credit(buyer.owner, address(baseToken), baseAmount);
+        _credit(seller.owner, address(quoteToken), quoteAmount);
+
+        FHE.allowThis(fill);
+        FHE.allowThis(quoteAmount);
+        _allowUserAndAuditor(fill, taker.owner);
+        _allowUserAndAuditor(fill, maker.owner);
+        _allowUserAndAuditor(quoteAmount, taker.owner);
+        _allowUserAndAuditor(quoteAmount, maker.owner);
+        emit Matched(takerId, makerId, fill, quoteAmount);
     }
 
     function _closeOrder(uint256 id, Order storage order) private {

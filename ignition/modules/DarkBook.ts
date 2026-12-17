@@ -12,13 +12,16 @@ export const LOT_SIZE = 10_000n;
  *   cTUSD (quote) — the asset prices are quoted in
  *
  * To quote in Zama's official cUSDCMock instead, use ignition/modules/DarkBookCUSDC.ts.
+ *
+ * The match window (1..4, default 4) can be lowered if the network's HCU depth limit is
+ * tighter than Zama's default: --parameters '{"DarkBook":{"matchWindow":3}}'
  */
 export default buildModule('DarkBook', (m) => {
   const baseToken = m.contract('DarkBookTestToken', ['DarkBook Test Token', 'cDBK', FAUCET_CAP], {
     id: 'BaseToken',
   });
   const quoteToken = m.contract('DarkBookTestToken', ['Test USD', 'cTUSD', FAUCET_CAP], { id: 'QuoteToken' });
-  const darkbook = m.contract('DarkBook', [baseToken, quoteToken, LOT_SIZE]);
+  const darkbook = m.contract('DarkBook', [baseToken, quoteToken, LOT_SIZE, m.getParameter('matchWindow', 4n)]);
 
   return { baseToken, quoteToken, darkbook };
 });

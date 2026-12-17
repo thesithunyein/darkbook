@@ -9,8 +9,8 @@ keeper, no public "matched" flag. Only the two counterparties can decrypt what t
 Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 (Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
 
-> Status: work in progress. Done: confidential vault, encrypted limit orders (place, cancel, expiry). Next: matching
-> encrypted orders against each other.
+> Status: work in progress. Done: confidential vault, encrypted limit orders, and matching encrypted orders against
+> each other. Next: BSC testnet deployment and the web app.
 
 ## Why it needs confidentiality
 
@@ -36,6 +36,19 @@ Full threat model, leak table and HCU budget: [docs/SPEC.md](docs/SPEC.md).
 | `contracts/DarkBookVault.sol`          | Deposits/withdrawals of ERC-7984 tokens, encrypted balances, auditor access |
 | `contracts/test/DarkBookTestToken.sol` | ERC-7984 test token with a public faucet (test asset only)                  |
 
+## How matching works
+
+When a new order arrives, DarkBook compares it with up to 4 resting orders on the other side:
+
+```
+crosses = buyer's limit >= seller's limit          (compared encrypted)
+fill    = crosses ? min(both remaining sizes) : 0  (computed encrypted)
+trade at the resting order's price, move encrypted balances
+```
+
+The same operations run whether the orders cross or not, so a trade and a non-trade look identical on-chain (this is
+tested). Only the two counterparties can decrypt the fill. Details: [docs/SPEC.md](docs/SPEC.md#4-matching-rules).
+
 ## Run it locally
 
 Requires Node.js ≥ 22.
@@ -43,7 +56,7 @@ Requires Node.js ≥ 22.
 ```bash
 npm install
 npm run compile
-npm test               # 39 tests, local FHE mock
+npm test               # 60 tests, local FHE mock
 npm run test:coverage
 ```
 

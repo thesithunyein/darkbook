@@ -16,7 +16,7 @@ export default buildModule('DarkBookCUSDC', (m) => {
   const quoteToken = m.contractAt('DarkBookTestToken', m.getParameter('quoteToken', CUSDC_MOCK_BSC_TESTNET), {
     id: 'QuoteToken',
   });
-  const darkbook = m.contract('DarkBook', [baseToken, quoteToken, LOT_SIZE]);
+  const darkbook = m.contract('DarkBook', [baseToken, quoteToken, LOT_SIZE, m.getParameter('matchWindow', 4n)]);
 
   return { baseToken, quoteToken, darkbook };
 });

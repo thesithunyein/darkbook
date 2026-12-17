@@ -12,7 +12,7 @@ export const BUY = 0;
 export const SELL = 1;
 export const HOUR = 3600n;
 
-export async function setup() {
+export async function setup(matchWindow = 4n) {
   const connection = await network.create();
   const { viem, fhevm } = connection;
   const [deployer, alice, bob, carol] = await viem.getWalletClients();
@@ -21,7 +21,7 @@ export async function setup() {
   const base = await viem.deployContract('DarkBookTestToken', ['DarkBook Test Token', 'cDBK', FAUCET_CAP]);
   const quote = await viem.deployContract('DarkBookTestToken', ['Test USD', 'cTUSD', FAUCET_CAP]);
   // DarkBook extends DarkBookVault, so one deployment covers both the vault and the order book.
-  const vault = await viem.deployContract('DarkBook', [base.address, quote.address, LOT]);
+  const vault = await viem.deployContract('DarkBook', [base.address, quote.address, LOT, matchWindow]);
 
   /** Encrypt a uint64 for `contract`, bound to `user`. */
   const enc64 = async (value: bigint, contract: Address, user: Address) => {

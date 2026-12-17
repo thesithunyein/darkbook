@@ -1,7 +1,6 @@
 # DarkBook — Specification and Threat Model
 
-Status: v0.2 (Steps 1–4 built: vault, test tokens, placing/cancelling/expiring orders. Matching designed here, built in
-Step 5.)
+Status: v0.3 (Steps 1–5 built: vault, test tokens, encrypted orders, and encrypted matching.)
 
 ## 1. What DarkBook is
 
@@ -21,7 +20,7 @@ front-run or revealing their strategy.
      ▼
  ┌──────────────────────────── DarkBook ────────────────────────────┐
  │ DarkBookVault        encrypted balances per user and token        │  Step 3 (done)
- │ DarkBook (extends)   encrypted orders (done), matching (Step 5)  │  Steps 4–5
+ │ DarkBook (extends)   encrypted orders, matching, settlement      │  Steps 4–5 (done)
  └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,7 +47,7 @@ front-run or revealing their strategy.
 2. The vault removes the amount only if fully available (`select(requested <= balance, requested, 0)`), then sends
    it with `confidentialTransfer`. Asking for too much moves zero and still succeeds.
 
-### 3.3 Place order (built; matching added in Step 5)
+### 3.3 Place order (built)
 
 `placeOrder(side, encPrice, encSize, inputProof, ttl)`. `side` (Buy/Sell) and `ttl` are public; price and size are
 encrypted together in the browser with one proof.
@@ -58,8 +57,8 @@ encrypted together in the browser with one proof.
 2. **Lock funds.** Sell locks `size × lotSize` base units. Buy locks `size × price` quote units. If the order is out
    of bounds or the balance is too small, nothing is locked and the order rests with size zero (it can never fill).
    No revert, same events, same FHE operations: tested.
-3. **Match** (Step 5). The new order is compared against a window of up to `MATCH_WINDOW = 4` resting orders on the
-   opposite side (section 4).
+3. **Match.** The new order is compared against up to `matchWindow` (1–4, set at deployment) resting orders on the
+   opposite side (section 4). Fills move encrypted balances immediately.
 4. **Rest.** Whatever is left stays on the book.
 
 ### 3.4 Cancel and expiry (built)
@@ -68,38 +67,48 @@ encrypted together in the browser with one proof.
   order from the book. A cancel looks the same whether the order was filled, partly filled or empty.
 - Every order has a public expiry: `ttl` between 1 second and `MAX_TTL` (7 days). After expiry anyone may call
   `sweep(id)`, which refunds the owner (never the caller) and removes the order.
+- `releaseExcess(id)` (buy orders, owner only): returns price improvement. A buy order locks `size × its limit price`
+  but fills settle at the maker's lower-or-equal price; this call releases everything above
+  `remaining × price`. It is a separate call so `placeOrder` stays well inside the HCU depth limit (section 9). The
+  frontend calls it after a buy order trades; cancel and sweep return the full locked amount anyway.
 
 ## 4. Matching rules
 
 ### 4.1 Units
 
-- Sizes are in **lots** (`LOT` base units, e.g. 0.01 cDBK). Prices are **quote units per lot**.
+- Sizes are in **lots** (`lotSize` base units; the deployment uses 0.01 cDBK). Prices are **quote units per lot**.
 - Quote amount of a fill = `fillLots × makerPrice` (one encrypted multiplication, no division).
 - Base amount of a fill = `fillLots × LOT` (scalar multiplication).
 
 ### 4.2 One match step (taker T against maker M), all on encrypted values
 
 ```
-crosses   = (T is Buy)  ? T.price >= M.price : T.price <= M.price      // ebool
-fill      = select(crosses, min(T.remaining, M.remaining), 0)          // lots
-quoteAmt  = fill × M.price                                             // trade at maker's price
+crosses    = (T is Buy) ? T.price >= M.price : T.price <= M.price      // ebool
+fill       = select(crosses, min(T.remaining, M.remaining), 0)          // lots
+quoteAmt   = fill × M.price                                             // settle at the maker's price
+baseAmt    = fill × lotSize
 T.remaining -= fill ;  M.remaining -= fill
-credit buyer base  += fill × LOT ;  credit seller quote += quoteAmt
-(buy taker) refund  (T.price − M.price) × fill  from its locked quote (price improvement)
+buyer.locked  -= quoteAmt ;  seller.locked -= baseAmt
+buyer balance (base)  += baseAmt ;  seller balance (quote) += quoteAmt
+emit Matched(takerId, makerId, fill, quoteAmt)   // encrypted handles; only the two parties can decrypt
 ```
 
 Every step runs the same operations whether `fill` is zero or not. Nothing branches on encrypted values; nothing is
-decrypted.
+decrypted. Tests assert that a crossing and a non-crossing placement have identical logs and identical HCU.
+
+No underflow: `fill` never exceeds either remainder, and each order's locked amount always covers its remainder at
+the settlement price (the maker price is never above a buyer's limit). A token-conservation test checks that the sum
+of all balances and locked amounts never changes across a busy book.
 
 ### 4.3 Which resting orders are in the window
 
 Fill amounts are secret, so the contract never knows publicly when an order is fully filled. A strict "4 oldest" rule
 would let fully-filled (but not yet cancelled) orders block the front of the book forever.
 
-Decision: **round-robin window over live orders.** Each side keeps a cursor. A match visits the next
-`MATCH_WINDOW` live orders after the cursor and advances it. Every live order gets a turn, nothing can stall the book,
-and expired orders are skipped and swept. The frontend also prompts makers to cancel when their decrypted remainder
-is zero.
+Decision: **round-robin window over live orders.** Each side keeps a cursor. A match visits the next `matchWindow`
+live orders after the cursor and advances it. Own orders (no self-trading) and expired orders are skipped, and at
+most `MAX_SCAN = 16` entries are looked at per placement so gas stays bounded. Every live order gets a turn and
+nothing can stall the book. The frontend also prompts makers to cancel when their decrypted remainder is zero.
 
 Trade-off, stated openly: this is fair rotation, not strict price-time priority. Sorting by price is impossible
 without decrypting prices. A better-priced order may wait one or more rounds.
@@ -162,20 +171,25 @@ honest. DarkBook has no owner, no pause and no upgrade.
 
 Limits (Zama defaults, read on-chain from `HCULimit`): 20,000,000 HCU per transaction, 5,000,000 HCU sequential depth.
 
-Measured (local mock, `fhevm.computeTransactionHCU`):
+Measured (local mock, `fhevm.computeTransactionHCU`, asserted in tests):
 
-| Function            | HCU total | HCU depth | % of tx limit |
-| ------------------- | --------- | --------- | ------------- |
-| `deposit`           | 748,096   | 369,000   | 3.7%          |
-| `withdraw`          | 1,301,096 | 760,000   | 6.5%          |
-| `placeOrder` (Sell) | 1,074,064 | 756,000   | 5.4%          |
-| `placeOrder` (Buy)  | 1,305,064 | 987,000   | 6.5%          |
-| `cancelOrder`       | 162,032   | 162,000   | 0.8%          |
+| Function            | HCU total  | HCU depth | % of tx limit   |
+| ------------------- | ---------- | --------- | --------------- |
+| `deposit`           | 748,096    | 369,000   | 3.7%            |
+| `withdraw`          | 1,301,096  | 760,000   | 6.5%            |
+| `placeOrder` (Sell) | 1,074,064  | 756,000   | 5.4%            |
+| `placeOrder` (Buy)  | 1,305,064  | 987,000   | 6.5%            |
+| `cancelOrder`       | 162,032    | 162,000   | 0.8%            |
+| Buy + 3 match steps | 8,382,160  | 2,729,000 | 42% (depth 55%) |
+| Buy + 4 match steps | 10,741,192 | 3,165,000 | 54% (depth 63%) |
 
-Estimated per match step from Zama's euint64 cost table: ge/le 152k, min 219k, select 55k, mul 596k, scalar mul
-365k, 2–4 add/sub at 162k → about 2.5M HCU. Four steps ≈ 10M HCU total (50%). The taker's remaining size is the only
-value chained across steps, so depth stays near 2.5–3M (under 5M). Target: **under 60% of both limits**, measured in
-Step 5. If not met, `MATCH_WINDOW` drops to 3.
+Each match step adds about 2.36M HCU in total but only about 436k to the depth: the taker's remaining size is the one
+value chained across steps (min, select, sub). The deepest path runs through the last step's `fill × makerPrice`
+multiplication. The buyer's price-improvement refund was moved out of `placeOrder` into `releaseExcess` to keep it off
+that path.
+
+`matchWindow` is set at deployment (1–4). The plan is 4 on BSC testnet if `getMaxHCUDepthPerTx()` there matches the
+5M default, otherwise 3.
 
 Stretch (v2): hidden side. Each order would carry an encrypted direction and every step would evaluate both
 directions with `select`, roughly doubling HCU per step.
