@@ -1,0 +1,70 @@
+# DarkBook
+
+**A peer-to-peer confidential dark pool on BNB Chain, built with Zama FHE.**
+
+Traders post limit orders whose price and size are encrypted. DarkBook matches orders by comparing encrypted prices
+directly and settles by moving encrypted balances, so **nothing is ever decrypted to trade**: no price oracle, no
+keeper, no public "matched" flag. Only the two counterparties can decrypt what they traded.
+
+Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
+(Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
+
+> Status: work in progress. Steps 1–3 done (project setup, specification, confidential vault). Order book and
+> matching are next.
+
+## Why it needs confidentiality
+
+On a public order book, a large order is visible before it fills. Bots front-run it, the price moves, and the market
+learns the trader's strategy. DarkBook would not work at all with public data: the whole point is that nobody can
+see the price or size.
+
+## What stays encrypted, and who can decrypt it
+
+| Data                           | Public | Counterparty         | Owner | Owner's auditor |
+| ------------------------------ | ------ | -------------------- | ----- | --------------- |
+| Vault balances                 | ✗      | ✗                    | ✓     | ✓               |
+| Order price and size           | ✗      | ✗                    | ✓     | ✓               |
+| Fill amount of a trade         | ✗      | ✓ (their own trades) | ✓     | ✓               |
+| That an order exists, its side | ✓      | ✓                    | ✓     | ✓               |
+
+Full threat model, leak table and HCU budget: [docs/SPEC.md](docs/SPEC.md).
+
+## Contracts
+
+| Contract                               | Purpose                                                                     |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| `contracts/DarkBookVault.sol`          | Deposits/withdrawals of ERC-7984 tokens, encrypted balances, auditor access |
+| `contracts/test/DarkBookTestToken.sol` | ERC-7984 test token with a public faucet (test asset only)                  |
+
+## Run it locally
+
+Requires Node.js ≥ 22.
+
+```bash
+npm install
+npm run compile
+npm test               # 22 tests, local FHE mock
+npm run test:coverage
+```
+
+If your machine cannot download the Solidity compiler, use the bundled solcjs:
+`SOLC_PATH=$PWD/node_modules/solc/soljson.js npm test`.
+
+## Deploy to BSC testnet
+
+```bash
+npx hardhat keystore set BSC_TESTNET_RPC_URL
+npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY   # a testnet-only key
+npx hardhat keystore set BSCSCAN_API_KEY
+
+npm run deploy:bscTestnet          # deploys cDBK + cTUSD test tokens and the vault
+# or, quoting in Zama's official cUSDCMock:
+npm run deploy:bscTestnet:cusdc
+```
+
+## Credits
+
+Scaffolded from [zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template)
+(BSD-3-Clause-Clear, see `LICENSE-fhevm-hardhat-template`). Uses
+[OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) (ERC-7984).
+DarkBook code is MIT licensed.
