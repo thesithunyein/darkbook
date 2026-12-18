@@ -1,0 +1,531 @@
+import {
+  BaseError,
+  getAddress,
+  isAddressEqual,
+  parseEventLogs,
+  zeroAddress,
+  type Address,
+  type EIP1193Provider,
+  type Hex,
+  type TransactionReceipt,
+} from 'viem';
+import {
+  amountInput,
+  chain,
+  decrypt,
+  displayAmount,
+  encrypt,
+  explorer,
+  lotSize,
+  makeWallet,
+  market,
+  marketAbi,
+  publicClient,
+  readOrder,
+  tokenAbi,
+  tokens,
+  verifyMarket,
+  type Token,
+} from './chain';
+import './style.css';
+
+const element = <T extends HTMLElement = HTMLElement>(id: string) => {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Missing UI element ${id}`);
+  return node as T;
+};
+type Wallet = ReturnType<typeof makeWallet>;
+type Provider = EIP1193Provider & { isMetaMask?: boolean };
+const walletButton = element<HTMLButtonElement>('wallet');
+const transactionLink = element<HTMLAnchorElement>('transaction');
+const book = element<HTMLTableSectionElement>('book');
+const hashInput = element<HTMLInputElement>('match-tx');
+const fillsList = element<HTMLUListElement>('fills');
+const transferResult = element('transfer-result');
+let provider: Provider | undefined;
+let account: Address | undefined;
+let chainId = 0;
+let session = 0;
+let busy = false;
+let marketReady = false;
+let selectedOrder: Awaited<ReturnType<typeof readOrder>> | undefined;
+let selectedId: bigint | undefined;
+let lastTransfer: { token: Token; handle: Hex } | undefined;
+let bookRequest = 0;
+const shortAddress = (address: Address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+
+function status(message: string, error = false) {
+  const node = element('message');
+  node.textContent = message;
+  node.parentElement?.classList.toggle('error', error);
+}
+
+function renderControls() {
+  const connected = account && chainId === chain.id;
+  walletButton.textContent = !account
+    ? 'Connect wallet'
+    : connected
+      ? shortAddress(account) + ' · Disconnect'
+      : 'Switch to BSC Testnet';
+  walletButton.disabled = busy;
+  document.querySelectorAll<HTMLButtonElement>('[data-wallet]').forEach((button) => {
+    button.disabled = busy || !connected || !marketReady;
+  });
+  element<HTMLButtonElement>('cancel-order').disabled ||= !selectedOrder?.live;
+}
+
+function hideBalances() {
+  element('base-balance').textContent = 'Hidden';
+  element('quote-balance').textContent = 'Hidden';
+}
+
+function setWallet(nextAccount: Address | undefined, nextChain: number) {
+  if (account === nextAccount && chainId === nextChain) return;
+  account = nextAccount;
+  chainId = nextChain;
+  session++;
+  hideBalances();
+  selectedOrder = undefined;
+  selectedId = undefined;
+  lastTransfer = undefined;
+  transferResult.hidden = true;
+  transactionLink.hidden = true;
+  element('order-detail').hidden = true;
+  fillsList.replaceChildren();
+  renderControls();
+}
+
+function activeWallet() {
+  if (!provider || !account || chainId !== chain.id || !marketReady) {
+    throw new Error('Connect a wallet on BNB Smart Chain testnet first.');
+  }
+  return makeWallet(provider, account);
+}
+
+async function assertWallet(wallet: Wallet, expectedSession: number) {
+  const [walletChain, [current]] = await Promise.all([wallet.getChainId(), wallet.getAddresses()]);
+  if (
+    expectedSession !== session ||
+    walletChain !== chain.id ||
+    !current ||
+    !isAddressEqual(current, wallet.account.address)
+  ) {
+    throw new Error('Wallet or network changed. Start the action again.');
+  }
+}
+
+async function run(action: (current: number) => Promise<void>) {
+  if (busy) return;
+  busy = true;
+  const current = session;
+  renderControls();
+  try {
+    await action(current);
+  } catch (error) {
+    if (current === session) {
+      const message =
+        error instanceof BaseError ? error.shortMessage : error instanceof Error ? error.message : 'Try again.';
+      status(message, true);
+    }
+  } finally {
+    busy = false;
+    renderControls();
+  }
+}
+
+async function confirmed(hash: Hex, current: number) {
+  if (current === session) {
+    transactionLink.href = `${explorer}/tx/${hash}`;
+    transactionLink.hidden = false;
+    status('Transaction submitted. Waiting for BSC testnet confirmation…');
+  }
+  let receipt: TransactionReceipt;
+  try {
+    receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 90_000 });
+  } catch {
+    throw new Error('Confirmation is taking longer than expected. Check the transaction link before retrying.');
+  }
+  if (receipt.status !== 'success') throw new Error('The transaction reverted. Open the explorer to see its receipt.');
+  return receipt;
+}
+
+async function reveal(wallet: Wallet, handles: readonly Hex[], current: number, contract?: Address) {
+  await assertWallet(wallet, current);
+  status('Waiting for your wallet signature and Zama decryption…');
+  const result = await decrypt(wallet, handles, contract);
+  if (session !== current) return;
+  return result;
+}
+
+function connectEvents(injected: Provider) {
+  if (provider === injected) return;
+  provider = injected;
+  injected.on('accountsChanged', (addresses) => {
+    if (provider !== injected) return;
+    const first = addresses[0];
+    setWallet(first ? getAddress(first) : undefined, chainId);
+    status(first ? 'Wallet account changed.' : 'Wallet disconnected.');
+  });
+  injected.on('chainChanged', (hexChain) => {
+    if (provider !== injected) return;
+    setWallet(account, Number(hexChain));
+    status(chainId === chain.id ? 'Connected to BSC testnet.' : 'Switch to BSC testnet to trade.');
+  });
+  injected.on('disconnect', () => {
+    if (provider !== injected) return;
+    setWallet(undefined, 0);
+    status('Wallet disconnected.');
+  });
+}
+
+walletButton.addEventListener(
+  'click',
+  () =>
+    void run(async () => {
+      if (account && chainId === chain.id) {
+        provider = undefined;
+        setWallet(undefined, 0);
+        status('Wallet disconnected. Private values cleared.');
+        return;
+      }
+      const injected = provider ?? (window as Window & { ethereum?: Provider }).ethereum;
+      if (!injected) throw new Error('Open this site in a browser with MetaMask or another injected EVM wallet.');
+      status('Waiting for wallet access…');
+      const [address] = await injected.request({ method: 'eth_requestAccounts' });
+      if (!address) throw new Error('Choose an account in your wallet.');
+      if (Number(await injected.request({ method: 'eth_chainId' })) !== chain.id) {
+        const hexChainId = '0x61';
+        try {
+          await injected.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] });
+        } catch (error) {
+          if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 4902) throw error;
+          await injected.request({
+            method: 'wallet_addEthereumChain',
+            params: [
+              {
+                chainId: hexChainId,
+                chainName: chain.name,
+                nativeCurrency: chain.nativeCurrency,
+                rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'],
+                blockExplorerUrls: [explorer],
+              },
+            ],
+          });
+          await injected.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] });
+        }
+      }
+      connectEvents(injected);
+      const [currentAddress] = await injected.request({ method: 'eth_accounts' });
+      setWallet(
+        currentAddress ? getAddress(currentAddress) : undefined,
+        Number(await injected.request({ method: 'eth_chainId' })),
+      );
+      status(
+        account && chainId === chain.id
+          ? 'Wallet connected. Claim or deposit test tokens to start.'
+          : 'Switch to BSC testnet to trade.',
+      );
+    }),
+);
+
+function form(id: string, action: (data: FormData, current: number, submitter: HTMLElement | null) => Promise<void>) {
+  const node = element<HTMLFormElement>(id);
+  node.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(node);
+    void run((current) => action(data, current, event.submitter));
+  });
+}
+
+function click(id: string, action: (current: number) => Promise<void>) {
+  element(id).addEventListener('click', () => void run(action));
+}
+
+const tokenSelection = () => element<HTMLSelectElement>('token').value as Token;
+
+click('faucet', async (current) => {
+  const wallet = activeWallet();
+  const token = tokenSelection();
+  await assertWallet(wallet, current);
+  status(`Confirm the public ${token} faucet claim in your wallet.`);
+  const hash = await wallet.writeContract({
+    address: tokens[token],
+    abi: tokenAbi,
+    functionName: 'faucet',
+    args: [1_000_000_000n],
+  });
+  await confirmed(hash, current);
+  if (session === current) status(`Claim confirmed. You can now deposit ${token} into DarkBook.`);
+});
+
+form('vault-form', async (data, current, submitter) => {
+  const wallet = activeWallet();
+  const token = data.get('token') as Token;
+  const tokenAddress = tokens[token];
+  const amount = amountInput(String(data.get('amount')));
+  const owner = wallet.account.address;
+  const deposit = (submitter as HTMLButtonElement | null)?.value !== 'withdraw';
+  transferResult.hidden = true;
+  lastTransfer = undefined;
+  if (deposit) {
+    const isOperator = await publicClient.readContract({
+      address: tokenAddress,
+      abi: tokenAbi,
+      functionName: 'isOperator',
+      args: [owner, market],
+    });
+    if (!isOperator) {
+      const { timestamp } = await publicClient.getBlock();
+      await assertWallet(wallet, current);
+      status(`Approve DarkBook as operator for ${token} for 15 minutes, then confirm the deposit.`);
+      const approval = await wallet.writeContract({
+        address: tokenAddress,
+        abi: tokenAbi,
+        functionName: 'setOperator',
+        args: [market, Number(timestamp) + 900],
+      });
+      await confirmed(approval, current);
+    }
+  }
+  await assertWallet(wallet, current);
+  status('Encrypting the amount in your browser…');
+  const {
+    encryptedValues: [handle],
+    inputProof,
+  } = await encrypt(owner, [amount]);
+  await assertWallet(wallet, current);
+  status(`Confirm the encrypted ${deposit ? 'deposit' : 'withdrawal'} in your wallet.`);
+  const hash = await wallet.writeContract({
+    address: market,
+    abi: marketAbi,
+    functionName: deposit ? 'deposit' : 'withdraw',
+    args: [tokenAddress, handle, inputProof],
+  });
+  const receipt = await confirmed(hash, current);
+  if (session !== current) return;
+  const movement = parseEventLogs({ abi: tokenAbi, eventName: 'ConfidentialTransfer', logs: receipt.logs }).find(
+    ({ address, args }) =>
+      isAddressEqual(address, tokenAddress) &&
+      isAddressEqual(args.from, deposit ? owner : market) &&
+      isAddressEqual(args.to, deposit ? market : owner),
+  );
+  if (movement) lastTransfer = { token, handle: movement.args.amount };
+  transferResult.hidden = !movement;
+  hideBalances();
+  status('Transaction confirmed. Reveal the transferred amount or updated vault balances to check the result.');
+});
+
+click('reveal-transfer', async (current) => {
+  if (!lastTransfer) return;
+  const { token, handle } = lastTransfer;
+  const values = await reveal(activeWallet(), [handle], current, tokens[token]);
+  if (values) status(`${displayAmount(values[0])} ${token} transferred.`);
+});
+
+click('reveal-balances', async (current) => {
+  const wallet = activeWallet();
+  const handles = await Promise.all(
+    Object.values(tokens).map((token) =>
+      publicClient.readContract({
+        address: market,
+        abi: marketAbi,
+        functionName: 'balanceOf',
+        args: [wallet.account.address, token],
+      }),
+    ),
+  );
+  const values = await reveal(wallet, handles, current);
+  if (!values) return;
+  element('base-balance').textContent = displayAmount(values[0]);
+  element('quote-balance').textContent = displayAmount(values[1]);
+  status('Vault balances revealed in this browser.');
+});
+
+form('order-form', async (data, current) => {
+  const wallet = activeWallet();
+  const price = amountInput(String(data.get('price')));
+  const size = amountInput(String(data.get('size')), 0);
+  if (price > 1_000_000_000n || size > 1_000_000_000n)
+    throw new Error('Maximum order is 1,000 cTUSD per lot and 1 billion lots.');
+  await assertWallet(wallet, current);
+  status('Encrypting price and size in your browser…');
+  const {
+    encryptedValues: [encryptedPrice, encryptedSize],
+    inputProof,
+  } = await encrypt(wallet.account.address, [price, size]);
+  await assertWallet(wallet, current);
+  status('Confirm the encrypted limit order in your wallet.');
+  const hash = await wallet.writeContract({
+    address: market,
+    abi: marketAbi,
+    functionName: 'placeOrder',
+    args: [Number(data.get('side')), encryptedPrice, encryptedSize, inputProof, BigInt(String(data.get('ttl')))],
+  });
+  const receipt = await confirmed(hash, current);
+  if (session !== current) return;
+  const order = parseEventLogs({ abi: marketAbi, eventName: 'OrderPlaced', logs: receipt.logs }).find((log) =>
+    isAddressEqual(log.address, market),
+  );
+  hashInput.value = receipt.transactionHash;
+  hideBalances();
+  if (order) element<HTMLInputElement>('order-id').value = order.args.id.toString();
+  status(`Order${order ? ` #${order.args.id}` : ''} recorded. Reveal its execution to check for fills.`);
+  void refreshBook();
+});
+
+function bookMessage(message: string) {
+  book.replaceChildren();
+  const cell = book.insertRow().insertCell();
+  cell.colSpan = 4;
+  cell.textContent = message;
+}
+
+async function refreshBook() {
+  const request = ++bookRequest;
+  element<HTMLButtonElement>('refresh').disabled = true;
+  bookMessage('Loading market…');
+  try {
+    await verifyMarket();
+    marketReady = true;
+    const sides = await Promise.all(
+      [0, 1].map((side) =>
+        publicClient.readContract({
+          address: market,
+          abi: marketAbi,
+          functionName: 'liveOrders',
+          args: [side],
+        }),
+      ),
+    );
+    const ids = sides
+      .flat()
+      .sort((a, b) => (a > b ? -1 : 1))
+      .slice(0, 12);
+    const orders = await Promise.all(ids.map(readOrder));
+    if (request !== bookRequest) return;
+    if (!orders.length) {
+      bookMessage('No listed orders. Place an order to open the market.');
+      return;
+    }
+    book.replaceChildren();
+    for (const [index, order] of orders.entries()) {
+      const row = book.insertRow();
+      const expiry = new Date(Number(order.expiresAt) * 1000);
+      for (const value of [
+        `#${ids[index]}`,
+        order.side === 0 ? 'Buy' : 'Sell',
+        shortAddress(order.owner),
+        expiry.getTime() <= Date.now() ? 'Expired' : expiry.toLocaleString(),
+      ]) {
+        row.insertCell().textContent = value;
+      }
+    }
+  } catch {
+    if (request === bookRequest) bookMessage('Couldn’t load BSC testnet. Refresh to retry.');
+  } finally {
+    if (request === bookRequest) {
+      element<HTMLButtonElement>('refresh').disabled = false;
+      renderControls();
+    }
+  }
+}
+
+form('lookup-form', async (data, current) => {
+  const wallet = activeWallet();
+  const rawId = String(data.get('id')).trim();
+  if (!/^\d{1,78}$/.test(rawId) || BigInt(rawId) >= 2n ** 256n || BigInt(rawId) === 0n)
+    throw new Error('Enter a valid order ID.');
+  element('order-detail').hidden = true;
+  const id = BigInt(rawId);
+  const order = await readOrder(id);
+  if (current !== session) return;
+  if (isAddressEqual(order.owner, zeroAddress)) throw new Error('That order ID does not exist.');
+  if (!isAddressEqual(order.owner, wallet.account.address)) throw new Error('This order belongs to another wallet.');
+  selectedOrder = order;
+  selectedId = id;
+  element('order-summary').textContent =
+    `#${id} · ${order.side === 0 ? 'Buy' : 'Sell'} · ${order.live ? 'Listed' : 'Closed'}`;
+  element('order-detail').hidden = false;
+  status('Order loaded. Reveal it to check the remaining size.');
+});
+
+click('reveal-order', async (current) => {
+  if (selectedId === undefined) return;
+  const id = selectedId;
+  const wallet = activeWallet();
+  const order = await readOrder(id);
+  const values = await reveal(wallet, [order.price, order.remaining], current);
+  if (!values) return;
+  element('order-summary').textContent =
+    `#${id} · ${values[1]} lots remaining · ${displayAmount(values[0])} cTUSD per lot`;
+  status('Order revealed in this browser.');
+});
+
+click('cancel-order', async (current) => {
+  if (selectedId === undefined) return;
+  const wallet = activeWallet();
+  await assertWallet(wallet, current);
+  status('Confirm the order cancellation in your wallet.');
+  const hash = await wallet.writeContract({
+    address: market,
+    abi: marketAbi,
+    functionName: 'cancelOrder',
+    args: [selectedId],
+  });
+  await confirmed(hash, current);
+  if (session !== current) return;
+  element('order-detail').hidden = true;
+  selectedOrder = undefined;
+  selectedId = undefined;
+  hideBalances();
+  status('Order canceled. Any funds it still held have returned to your vault.');
+  void refreshBook();
+});
+
+form('fill-form', async (data, current) => {
+  const wallet = activeWallet();
+  const hash = String(data.get('hash')).trim();
+  if (!/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error('Enter a full transaction hash beginning with 0x.');
+  fillsList.replaceChildren();
+  status('Looking up the order transaction on BSC testnet…');
+  const receipt = await publicClient.getTransactionReceipt({ hash: hash as Hex });
+  const logs = receipt.logs.filter((log) => isAddressEqual(log.address, market));
+  if (!parseEventLogs({ abi: marketAbi, eventName: 'OrderPlaced', logs }).length) {
+    throw new Error('This transaction did not place a DarkBook order.');
+  }
+  const steps = parseEventLogs({ abi: marketAbi, eventName: 'Matched', logs });
+  const ids = [...new Set(steps.flatMap(({ args }) => [args.takerId, args.makerId]))];
+  const addresses = await Promise.all(ids.map(async (id) => [id, (await readOrder(id)).owner] as const));
+  const owners = new Map(addresses);
+  if (session !== current) return;
+  const mine = steps.filter(({ args }) =>
+    [args.takerId, args.makerId].some((id) => isAddressEqual(owners.get(id) ?? zeroAddress, wallet.account.address)),
+  );
+  if (!mine.length) {
+    status('This transaction contains no match attempts for the connected wallet.');
+    return;
+  }
+  const values = await reveal(
+    wallet,
+    mine.flatMap(({ args }) => [args.fillLots, args.quoteAmount]),
+    current,
+  );
+  if (!values) return;
+  mine.forEach(({ args }, index) => {
+    const size = values[index * 2];
+    if (size === 0n) return;
+    const quote = values[index * 2 + 1];
+    const row = document.createElement('li');
+    row.textContent = `Orders #${args.takerId} / #${args.makerId} · ${size} lots (${displayAmount(size * lotSize)} cDBK) at ${displayAmount(quote / size)} cTUSD per lot · ${displayAmount(quote)} cTUSD total`;
+    fillsList.append(row);
+  });
+  status(
+    fillsList.children.length
+      ? 'Execution revealed in this browser.'
+      : 'None of your match attempts in this transaction filled.',
+  );
+});
+
+element('refresh').addEventListener('click', () => void refreshBook());
+renderControls();
+void refreshBook();
