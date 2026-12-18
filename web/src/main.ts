@@ -43,6 +43,7 @@ const hashInput = element<HTMLInputElement>('match-tx');
 const fillsList = element<HTMLUListElement>('fills');
 const transferResult = element('transfer-result');
 let provider: Provider | undefined;
+const subscribedProviders = new WeakSet<Provider>();
 let account: Address | undefined;
 let chainId = 0;
 let session = 0;
@@ -158,8 +159,9 @@ async function reveal(wallet: Wallet, handles: readonly Hex[], current: number, 
 }
 
 function connectEvents(injected: Provider) {
-  if (provider === injected) return;
   provider = injected;
+  if (subscribedProviders.has(injected)) return;
+  subscribedProviders.add(injected);
   injected.on('accountsChanged', (addresses) => {
     if (provider !== injected) return;
     const first = addresses[0];

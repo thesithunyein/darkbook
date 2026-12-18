@@ -10,6 +10,8 @@ settlement amounts.
 Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 (Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
 
+[Open the live DarkBook demo](https://darkbook-three.vercel.app/)
+
 > Status: work in progress. The confidential vault, limit orders, and matching contract are deployed on BSC testnet.
 > The [web demo setup and two-wallet walkthrough](web/README.md) use the existing testnet market.
 

@@ -11,7 +11,7 @@ import {
   type EIP1193Provider,
   type Hex,
 } from 'viem';
-import { bscTestnet } from 'viem/chains';
+import { bscTestnet, sepolia } from 'viem/chains';
 
 export const market = '0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36';
 export const tokens = {
@@ -62,13 +62,23 @@ export function makeWallet(provider: EIP1193Provider, account: Address) {
 }
 
 async function openFhe() {
-  const [{ bscTestnet: fheChain }, { createFhevmClient, initFhevmRuntime, setFhevmRuntimeConfig }] = await Promise.all([
-    import('@fhevm/sdk/chains'),
-    import('@fhevm/sdk/viem'),
-  ]);
+  const [{ bscTestnet: fheChain, sepolia: keyChain }, { createFhevmClient, initFhevmRuntime, setFhevmRuntimeConfig }] =
+    await Promise.all([import('@fhevm/sdk/chains'), import('@fhevm/sdk/viem')]);
   setFhevmRuntimeConfig({ singleThread: true, wasmAssetLoadMode: 'embedded-base64' });
   await initFhevmRuntime();
-  return createFhevmClient({ publicClient, chain: fheChain });
+  // BSC testnet shares Zama's testnet keys, which are published on Sepolia.
+  const keyClient = createPublicClient({
+    chain: sepolia,
+    transport: fallback([
+      http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 12_000 }),
+      http('https://rpc.sepolia.org', { timeout: 12_000 }),
+    ]),
+  });
+  return createFhevmClient({
+    publicClient,
+    chain: fheChain,
+    options: { keyVerification: { chain: keyChain, client: keyClient } },
+  });
 }
 
 let fhe: ReturnType<typeof openFhe> | undefined;
