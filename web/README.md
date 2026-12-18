@@ -19,12 +19,14 @@ the build. No contract deployment is required.
 
 ## Reproduce a trade
 
-1. Connect a seller wallet funded with test BNB. Claim cDBK, deposit 1 cDBK, then sell 10 lots at 1 cTUSD per lot.
-2. Connect a separate buyer wallet funded with test BNB. Claim cTUSD, deposit 10 cTUSD, then buy 4 lots at
-   1 cTUSD per lot. First-time deposits ask for a 15-minute operator approval before the deposit transaction.
-3. In Private execution, reveal using the buyer's order transaction hash. The seller can use the same hash after
-   switching wallets. In a quiet book, the expected result is 4 lots (0.04 cDBK) at 1 cTUSD per lot.
-4. In the seller wallet, open the seller's order ID to reveal the remainder, cancel the order, and withdraw available cDBK.
+1. Connect a seller wallet funded with test BNB. In **Vault**, claim and deposit at least 1 cDBK. In **Markets**,
+   review and place a sell order for 10 lots at 1 cTUSD per lot.
+2. Connect a separate buyer wallet funded with test BNB. Claim and deposit at least 10 cTUSD, then review and place
+   a buy order for 4 lots at 1 cTUSD per lot. First-time deposits ask for a 15-minute operator approval.
+3. In **Orders → Private execution**, reveal using the buyer's order transaction hash. The seller can use the same
+   hash after switching wallets. In a quiet book, the expected result is 4 lots (0.04 cDBK) at 1 cTUSD per lot.
+4. In the seller wallet, open the seller's order ID to reveal the remainder and cancel the order. Return to **Vault**
+   to withdraw available cDBK.
 
 A busy book can change the four orders inspected by a placement. A successful receipt can represent an encrypted
 zero transfer or zero fill. Use the reveal controls to confirm the actual outcome. The public faucet claim discloses

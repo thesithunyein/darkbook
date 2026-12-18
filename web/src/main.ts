@@ -42,6 +42,11 @@ const book = element<HTMLTableSectionElement>('book');
 const hashInput = element<HTMLInputElement>('match-tx');
 const fillsList = element<HTMLUListElement>('fills');
 const transferResult = element('transfer-result');
+const reviewDialog = element<HTMLDialogElement>('review-dialog');
+const reviewSummary = element('review-summary');
+const orderForm = element<HTMLFormElement>('order-form');
+type OrderDraft = { side: number; price: bigint; size: bigint; ttl: bigint };
+let draft: OrderDraft | undefined;
 let provider: Provider | undefined;
 const subscribedProviders = new WeakSet<Provider>();
 let account: Address | undefined;
@@ -54,6 +59,29 @@ let selectedId: bigint | undefined;
 let lastTransfer: { token: Token; handle: Hex } | undefined;
 let bookRequest = 0;
 const shortAddress = (address: Address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+
+const pages = {
+  markets: ['Private spot market', 'Encrypted limit orders on BNB Smart Chain.'],
+  vault: ['Confidential vault', 'Fund orders and manage your encrypted balances.'],
+  orders: ['My orders', 'Manage your orders and privately reveal executions.'],
+  docs: ['DarkBook docs', 'Try a trade and see what stays encrypted.'],
+} as const;
+
+function showPage() {
+  const hash = location.hash.slice(1);
+  const route = Object.hasOwn(pages, hash) ? (hash as keyof typeof pages) : 'markets';
+  const [title, description] = pages[route];
+  element('page-title').textContent = title;
+  element('page-description').textContent = description;
+  document.title = `DarkBook — ${title}`;
+  document.querySelectorAll<HTMLElement>('[data-view]').forEach((view) => {
+    view.hidden = view.dataset.view !== route;
+  });
+  document.querySelectorAll<HTMLAnchorElement>('[data-route]').forEach((tab) => {
+    if (tab.dataset.route === route) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  });
+}
 
 function status(message: string, error = false) {
   const node = element('message');
@@ -82,6 +110,8 @@ function hideBalances() {
 
 function setWallet(nextAccount: Address | undefined, nextChain: number) {
   if (account === nextAccount && chainId === nextChain) return;
+  if (account) orderForm.reset();
+  closeReview();
   account = nextAccount;
   chainId = nextChain;
   session++;
@@ -343,12 +373,53 @@ click('reveal-balances', async (current) => {
   status('Vault balances revealed in this browser.');
 });
 
-form('order-form', async (data, current) => {
-  const wallet = activeWallet();
+function closeReview() {
+  draft = undefined;
+  reviewSummary.replaceChildren();
+  if (reviewDialog.open) reviewDialog.close();
+}
+
+form('order-form', async (data) => {
+  activeWallet();
   const price = amountInput(String(data.get('price')));
   const size = amountInput(String(data.get('size')), 0);
-  if (price > 1_000_000_000n || size > 1_000_000_000n)
+  if (price > 1_000_000_000n || size > 1_000_000_000n) {
     throw new Error('Maximum order is 1,000 cTUSD per lot and 1 billion lots.');
+  }
+  const side = Number(data.get('side'));
+  const ttl = BigInt(String(data.get('ttl')));
+  draft = { side, price, size, ttl };
+  reviewSummary.replaceChildren();
+  for (const [label, value] of [
+    ['Side', side === 0 ? 'Buy cDBK' : 'Sell cDBK'],
+    ['Limit price', `${displayAmount(price)} cTUSD per lot`],
+    ['Size', `${size} lots · ${displayAmount(size * lotSize)} cDBK`],
+    ['Expires in', element<HTMLSelectElement>('ttl').selectedOptions[0].text],
+    side === 0
+      ? ['Maximum quote reserved', `${displayAmount(price * size)} cTUSD`]
+      : ['Base reserved', `${displayAmount(size * lotSize)} cDBK`],
+  ]) {
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const detail = document.createElement('dd');
+    detail.textContent = value;
+    reviewSummary.append(term, detail);
+  }
+  reviewDialog.showModal();
+});
+
+element('close-review').addEventListener('click', closeReview);
+element('edit-order').addEventListener('click', closeReview);
+reviewDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeReview();
+});
+
+click('confirm-order', async (current) => {
+  if (!draft) return;
+  const { side, price, size, ttl } = draft;
+  closeReview();
+  const wallet = activeWallet();
   await assertWallet(wallet, current);
   status('Encrypting price and size in your browser…');
   const {
@@ -361,7 +432,7 @@ form('order-form', async (data, current) => {
     address: market,
     abi: marketAbi,
     functionName: 'placeOrder',
-    args: [Number(data.get('side')), encryptedPrice, encryptedSize, inputProof, BigInt(String(data.get('ttl')))],
+    args: [side, encryptedPrice, encryptedSize, inputProof, ttl],
   });
   const receipt = await confirmed(hash, current);
   if (session !== current) return;
@@ -369,8 +440,10 @@ form('order-form', async (data, current) => {
     isAddressEqual(log.address, market),
   );
   hashInput.value = receipt.transactionHash;
+  orderForm.reset();
   hideBalances();
   if (order) element<HTMLInputElement>('order-id').value = order.args.id.toString();
+  location.hash = 'orders';
   status(`Order${order ? ` #${order.args.id}` : ''} recorded. Reveal its execution to check for fills.`);
   void refreshBook();
 });
@@ -413,14 +486,12 @@ async function refreshBook() {
     for (const [index, order] of orders.entries()) {
       const row = book.insertRow();
       const expiry = new Date(Number(order.expiresAt) * 1000);
-      for (const value of [
-        `#${ids[index]}`,
-        order.side === 0 ? 'Buy' : 'Sell',
-        shortAddress(order.owner),
-        expiry.getTime() <= Date.now() ? 'Expired' : expiry.toLocaleString(),
-      ]) {
-        row.insertCell().textContent = value;
-      }
+      row.insertCell().textContent = `#${ids[index]}`;
+      const side = row.insertCell();
+      side.textContent = order.side === 0 ? 'Buy' : 'Sell';
+      side.className = order.side === 0 ? 'order-buy' : 'order-sell';
+      row.insertCell().textContent = shortAddress(order.owner);
+      row.insertCell().textContent = expiry.getTime() <= Date.now() ? 'Expired' : expiry.toLocaleString();
     }
   } catch {
     if (request === bookRequest) bookMessage('Couldn’t load BSC testnet. Refresh to retry.');
@@ -529,5 +600,11 @@ form('fill-form', async (data, current) => {
 });
 
 element('refresh').addEventListener('click', () => void refreshBook());
+window.addEventListener('hashchange', () => {
+  closeReview();
+  showPage();
+  window.scrollTo(0, 0);
+});
+showPage();
 renderControls();
 void refreshBook();
