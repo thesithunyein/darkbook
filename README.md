@@ -9,8 +9,8 @@ keeper, no public "matched" flag. Only the two counterparties can decrypt what t
 Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 (Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
 
-> Status: work in progress. Done: confidential vault, encrypted limit orders, and matching encrypted orders against
-> each other. Next: BSC testnet deployment and the web app.
+> Status: work in progress. Done: confidential vault, encrypted limit orders, encrypted matching, deployed and verified
+> on BSC testnet. Next: the web app.
 
 ## Why it needs confidentiality
 
@@ -76,11 +76,17 @@ npm run deploy:bscTestnet    # deploys cDBK + cTUSD test tokens and DarkBook
 npm run verify:bscTestnet
 ```
 
-| Contract            | BSC testnet address |
-| ------------------- | ------------------- |
-| DarkBook            | _not deployed yet_  |
-| cDBK (base, test)   | _not deployed yet_  |
-| cTUSD (quote, test) | _not deployed yet_  |
+Deployed on BNB Smart Chain testnet (chain 97), match window 4. Source verified on Sourcify.
+
+| Contract            | Address                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| DarkBook            | [`0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36`](https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) |
+| cDBK (base, test)   | [`0x58A6B4c212A3B069b637643456eD683A6Ee52945`](https://testnet.bscscan.com/address/0x58A6B4c212A3B069b637643456eD683A6Ee52945) |
+| cTUSD (quote, test) | [`0xdf45ba93cA63f1cA5520040C22CfF093991e71d9`](https://testnet.bscscan.com/address/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9) |
+
+Verified source: [DarkBook](https://sourcify.dev/server/repo-ui/97/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) ·
+[cDBK](https://sourcify.dev/server/repo-ui/97/0x58A6B4c212A3B069b637643456eD683A6Ee52945) ·
+[cTUSD](https://sourcify.dev/server/repo-ui/97/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9)
 
 ## Credits
 

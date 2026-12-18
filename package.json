@@ -36,7 +36,7 @@
     "test": "hardhat test",
     "test:coverage": "hardhat test --coverage",
     "deploy:bscTestnet": "hardhat ignition deploy --network bscTestnet ignition/modules/DarkBook.ts --parameters ignition/parameters/bscTestnet.json",
-    "verify:bscTestnet": "hardhat ignition verify chain-97",
+    "verify:bscTestnet": "hardhat ignition verify chain-97 --network bscTestnet",
     "limits:bscTestnet": "hardhat darkbook:limits --network bscTestnet"
   },
   "dependencies": {

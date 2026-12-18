@@ -30,7 +30,13 @@ npx hardhat keystore set BSC_TESTNET_RPC_URL
 ```
 
 Use `https://data-seed-prebsc-1-s1.bnbchain.org:8545`, or a private RPC URL (QuickNode, Chainstack, Alchemy) if the
-public one is slow.
+public one is slow. The URL is not secret, so you can instead set it for the current PowerShell window only, which
+avoids pasting the wrong clipboard content into a hidden prompt (an environment variable takes priority over the
+keystore):
+
+```powershell
+$env:BSC_TESTNET_RPC_URL = "https://data-seed-prebsc-1-s1.bnbchain.org:8545"
+```
 
 ```powershell
 npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
@@ -74,7 +80,7 @@ npm run verify:bscTestnet
 ```
 
 Verified contracts show their source code on testnet.bscscan.com, which judges can read. If BscScan refuses the key,
-send me the error and we will verify on Sourcify instead.
+the same command still verifies the contracts on Sourcify, which is what the README links to.
 
 ## 7. Record the addresses
 
