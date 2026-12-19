@@ -4,13 +4,16 @@
 
 Traders post limit orders whose price and size are encrypted. DarkBook matches orders by comparing encrypted prices
 directly and settles by moving encrypted balances, so **nothing is ever decrypted to trade**: no price oracle, no
-keeper, no public "matched" flag. Only the two counterparties can decrypt what they traded.
+keeper, no public "matched" flag. The two counterparties and their designated auditors can decrypt the fill and
+settlement amounts.
 
 Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
 (Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
 
-> Status: work in progress. Done: confidential vault, encrypted limit orders, encrypted matching, deployed and verified
-> on BSC testnet. Next: the web app.
+[Open the live DarkBook demo](https://darkbook-three.vercel.app/)
+
+> Status: work in progress. The confidential vault, limit orders, and matching contract are deployed on BSC testnet.
+> The [web demo setup and two-wallet walkthrough](web/README.md) use the existing testnet market.
 
 ## Why it needs confidentiality
 
@@ -26,6 +29,7 @@ see the price or size.
 | Order price and size           | ✗      | ✗                    | ✓     | ✓               |
 | Fill amount of a trade         | ✗      | ✓ (their own trades) | ✓     | ✓               |
 | That an order exists, its side | ✓      | ✓                    | ✓     | ✓               |
+| Which orders were compared     | ✓      | ✓                    | ✓     | ✓               |
 
 Full threat model, leak table and HCU budget: [docs/SPEC.md](docs/SPEC.md).
 
