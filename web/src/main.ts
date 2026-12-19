@@ -1,4 +1,21 @@
 import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  ChartNoAxesColumn,
+  Coins,
+  createIcons,
+  ExternalLink,
+  Eye,
+  ListOrdered,
+  LockKeyhole,
+  RefreshCw,
+  Vault,
+  Wallet,
+  X,
+} from 'lucide';
+import {
   BaseError,
   getAddress,
   isAddressEqual,
@@ -37,6 +54,7 @@ const element = <T extends HTMLElement = HTMLElement>(id: string) => {
 type Wallet = ReturnType<typeof makeWallet>;
 type Provider = EIP1193Provider & { isMetaMask?: boolean };
 const walletButton = element<HTMLButtonElement>('wallet');
+const walletLabel = element('wallet-label');
 const transactionLink = element<HTMLAnchorElement>('transaction');
 const book = element<HTMLTableSectionElement>('book');
 const hashInput = element<HTMLInputElement>('match-tx');
@@ -90,15 +108,19 @@ function status(message: string, error = false) {
 }
 
 function renderControls() {
-  const connected = account && chainId === chain.id;
-  walletButton.textContent = !account
-    ? 'Connect wallet'
-    : connected
-      ? shortAddress(account) + ' · Disconnect'
-      : 'Switch to BSC Testnet';
+  const connectedAccount = chainId === chain.id ? account : undefined;
+  walletLabel.textContent = connectedAccount
+    ? shortAddress(connectedAccount)
+    : account
+      ? 'Switch network'
+      : 'Connect wallet';
+  walletButton.setAttribute(
+    'aria-label',
+    connectedAccount ? `Disconnect wallet ${shortAddress(connectedAccount)}` : walletLabel.textContent,
+  );
   walletButton.disabled = busy;
   document.querySelectorAll<HTMLButtonElement>('[data-wallet]').forEach((button) => {
-    button.disabled = busy || !connected || !marketReady;
+    button.disabled = busy || !connectedAccount || !marketReady;
   });
   element<HTMLButtonElement>('cancel-order').disabled ||= !selectedOrder?.live;
 }
@@ -606,5 +628,24 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
 });
 showPage();
+createIcons({
+  icons: {
+    ArrowDownRight,
+    ArrowRight,
+    ArrowUpRight,
+    BookOpen,
+    ChartNoAxesColumn,
+    Coins,
+    ExternalLink,
+    Eye,
+    ListOrdered,
+    LockKeyhole,
+    RefreshCw,
+    Vault,
+    Wallet,
+    X,
+  },
+  attrs: { 'aria-hidden': 'true', focusable: 'false' },
+});
 renderControls();
 void refreshBook();

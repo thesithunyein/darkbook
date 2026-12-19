@@ -31,3 +31,6 @@ the build. No contract deployment is required.
 A busy book can change the four orders inspected by a placement. A successful receipt can represent an encrypted
 zero transfer or zero fill. Use the reveal controls to confirm the actual outcome. The public faucet claim discloses
 its mint amount. Deposit, withdrawal, order price, order size, and fill amounts use ciphertext handles.
+
+Interface icons come from [Lucide](https://lucide.dev). The network badge uses the yellow symbol from the
+[BNB Chain brand kit](https://www.bnbchain.org/en/brand-guidelines).

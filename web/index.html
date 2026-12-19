@@ -4,26 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="A peer-to-peer dark pool on BNB Smart Chain testnet, powered by Zama FHE." />
-    <meta name="theme-color" content="#081435" />
+    <meta name="theme-color" content="#0a2b51" />
+    <link rel="icon" type="image/svg+xml" href="/darkbook.svg" />
     <title>DarkBook — Confidential Spot Trading</title>
   </head>
   <body>
     <div class="app">
       <header class="rail">
-        <a href="#markets" class="brand" aria-label="DarkBook markets"
-          ><span class="brand-mark" aria-hidden="true"></span>DarkBook</a
-        >
+        <div class="brand-row">
+          <a href="#markets" class="brand" aria-label="DarkBook markets"
+            ><img class="brand-mark" src="/darkbook.svg" alt="" width="44" height="44" />DarkBook</a
+          >
+          <span class="testnet-badge">Testnet</span>
+        </div>
         <nav class="nav" aria-label="Main navigation">
           <a href="#markets" data-route="markets" aria-current="page"
-            ><span class="nav-icon" aria-hidden="true">▥</span>Markets</a
+            ><i data-lucide="chart-no-axes-column" aria-hidden="true"></i>Markets</a
           >
-          <a href="#vault" data-route="vault"><span class="nav-icon" aria-hidden="true">▣</span>Vault</a>
-          <a href="#orders" data-route="orders"><span class="nav-icon" aria-hidden="true">≡</span>Orders</a>
-          <a href="#docs" data-route="docs"><span class="nav-icon" aria-hidden="true">▤</span>Docs</a>
+          <a href="#vault" data-route="vault"><i data-lucide="vault" aria-hidden="true"></i>Vault</a>
+          <a href="#orders" data-route="orders"><i data-lucide="list-ordered" aria-hidden="true"></i>Orders</a>
+          <a href="#docs" data-route="docs"><i data-lucide="book-open" aria-hidden="true"></i>Docs</a>
         </nav>
         <div class="rail-wallet">
-          <span class="network"><span class="dot" aria-hidden="true"></span>BSC testnet</span>
-          <button id="wallet" class="primary" type="button">Connect wallet</button>
+          <button id="wallet" type="button">
+            <i data-lucide="wallet" aria-hidden="true"></i><span id="wallet-label">Connect wallet</span>
+          </button>
         </div>
       </header>
       <div class="workspace">
@@ -34,14 +39,16 @@
               <p id="page-description">Encrypted limit orders on BNB Smart Chain.</p>
             </div>
             <div class="pair">
-              <span class="pair-mark" aria-hidden="true"><span></span></span>
+              <span class="pair-mark"><img src="/bnb-chain.svg" alt="BNB Chain" width="24" height="24" /></span>
               <div><strong>cDBK / cTUSD</strong><small>1 lot = 0.01 cDBK</small></div>
             </div>
           </section>
           <div class="content">
             <aside class="status" aria-live="polite">
               <span id="message">Connect a wallet to deposit test tokens and place an order.</span>
-              <a id="transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a>
+              <a id="transaction" target="_blank" rel="noopener noreferrer" hidden
+                >View transaction <i data-lucide="external-link" aria-hidden="true"></i
+              ></a>
             </aside>
 
             <div class="market-layout" data-view="markets">
@@ -52,7 +59,7 @@
                     <p class="hint">Order prices and sizes are encrypted.</p>
                   </div>
                   <button type="button" id="refresh" title="Refresh order book" aria-label="Refresh order book">
-                    ↻
+                    <i data-lucide="refresh-cw" aria-hidden="true"></i>
                   </button>
                 </div>
                 <div class="order-table" tabindex="0" role="region" aria-label="Listed orders">
@@ -73,21 +80,27 @@
                   </table>
                 </div>
                 <div class="book-footer">
-                  <span>Up to 12 recent listed orders</span><a href="#orders">Manage my orders →</a>
+                  <a href="#orders">Manage my orders <i data-lucide="arrow-right" aria-hidden="true"></i></a>
                 </div>
               </section>
               <section class="panel ticket" aria-labelledby="order-title">
                 <div class="panel-head">
                   <h2 id="order-title">Trade</h2>
-                  <span class="tag">Limit order</span>
+                  <span class="tag"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Limit order</span>
                 </div>
                 <form id="order-form">
                   <fieldset class="side">
                     <legend class="sr-only">Order side</legend>
                     <label class="buy"
-                      ><input type="radio" name="side" value="0" checked /><span>↗ Buy cDBK</span></label
+                      ><input type="radio" name="side" value="0" checked /><span
+                        ><i data-lucide="arrow-up-right" aria-hidden="true"></i>Buy cDBK</span
+                      ></label
                     >
-                    <label class="sell"><input type="radio" name="side" value="1" /><span>↘ Sell cDBK</span></label>
+                    <label class="sell"
+                      ><input type="radio" name="side" value="1" /><span
+                        ><i data-lucide="arrow-down-right" aria-hidden="true"></i>Sell cDBK</span
+                      ></label
+                    >
                   </fieldset>
                   <label for="price">Limit price <small>cTUSD per lot</small></label>
                   <input id="price" name="price" inputmode="decimal" autocomplete="off" placeholder="1.00" required />
@@ -101,7 +114,9 @@
                   </select>
                   <button type="submit" class="primary" data-wallet>Review order</button>
                 </form>
-                <a href="#vault" class="ticket-link">Get test tokens and fund your vault →</a>
+                <a href="#vault" class="ticket-link"
+                  >Fund your vault <i data-lucide="arrow-right" aria-hidden="true"></i
+                ></a>
               </section>
             </div>
 
@@ -109,11 +124,20 @@
               <section class="panel" aria-labelledby="vault-title">
                 <div class="panel-head">
                   <h2 id="vault-title">Available balances</h2>
-                  <button id="reveal-balances" data-wallet type="button">Reveal balances</button>
+                  <button id="reveal-balances" data-wallet type="button">
+                    <i data-lucide="eye" aria-hidden="true"></i>Reveal balances
+                  </button>
                 </div>
                 <div class="balances">
-                  <div><span>cDBK available</span><strong id="base-balance">Hidden</strong></div>
-                  <div><span>cTUSD available</span><strong id="quote-balance">Hidden</strong></div>
+                  <div>
+                    <img class="asset-icon" src="/darkbook.svg" alt="" width="36" height="36" /><span
+                      >cDBK available</span
+                    ><strong id="base-balance">Hidden</strong>
+                  </div>
+                  <div>
+                    <span class="asset-icon quote-icon"><i data-lucide="coins" aria-hidden="true"></i></span
+                    ><span>cTUSD available</span><strong id="quote-balance">Hidden</strong>
+                  </div>
                 </div>
                 <form id="vault-form">
                   <div class="inputs">
@@ -158,7 +182,7 @@
                     Deposit the tokens into DarkBook. Your first deposit may ask for a separate operator approval.
                   </li>
                 </ol>
-                <a href="#markets">Back to Markets →</a>
+                <a href="#markets">Back to Markets <i data-lucide="arrow-right" aria-hidden="true"></i></a>
               </section>
             </div>
 
@@ -217,7 +241,7 @@
                     balance from the vault.
                   </li>
                 </ol>
-                <a href="#vault">Open vault →</a>
+                <a href="#vault">Open vault <i data-lucide="arrow-right" aria-hidden="true"></i></a>
               </section>
               <section class="panel note" aria-labelledby="privacy-title">
                 <h2 id="privacy-title">What stays private</h2>
@@ -230,16 +254,19 @@
                   contract emits a match-attempt event whether the fill is zero or positive.
                 </p>
                 <a href="https://github.com/thesithunyein/darkbook/blob/main/docs/SPEC.md"
-                  >Read the protocol design ↗</a
-                >
+                  >Read the protocol design <i data-lucide="external-link" aria-hidden="true"></i
+                ></a>
               </section>
             </div>
           </div>
         </main>
         <footer>
           <div>
-            <a href="https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36">Contract ↗</a
-            ><a href="https://github.com/thesithunyein/darkbook">Source ↗</a>
+            <a href="https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36"
+              >Contract <i data-lucide="external-link" aria-hidden="true"></i></a
+            ><a href="https://github.com/thesithunyein/darkbook"
+              >Source <i data-lucide="external-link" aria-hidden="true"></i
+            ></a>
           </div>
           <span>BNB Smart Chain testnet · Powered by Zama</span>
         </footer>
@@ -249,7 +276,9 @@
     <dialog id="review-dialog" aria-labelledby="review-title" aria-describedby="review-hint">
       <div class="panel-head">
         <h2 id="review-title">Review order</h2>
-        <button type="button" id="close-review" aria-label="Close order review">×</button>
+        <button type="button" id="close-review" aria-label="Close order review">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
       </div>
       <p class="hint" id="review-hint">
         Only you can see these values here. The price and size are encrypted in your browser before the wallet request.

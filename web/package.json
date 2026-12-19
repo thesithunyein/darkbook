@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fhevm/sdk": "0.14.9",
+    "lucide": "1.94.0",
     "viem": "2.58.14"
   },
   "devDependencies": {
