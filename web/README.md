@@ -28,6 +28,10 @@ the build. No contract deployment is required.
 4. In the seller wallet, open the seller's order ID to reveal the remainder and cancel the order. Return to **Vault**
    to withdraw available cDBK.
 
+In **Vault**, reveal your balances and select an asset to enable **Max** for a positive balance. **Max** fills the
+withdrawal amount. Select **Withdraw** to submit it. **Hide balances** clears the displayed values and any amount
+still set by **Max**.
+
 A busy book can change the four orders inspected by a placement. A successful receipt can represent an encrypted
 zero transfer or zero fill. Use the reveal controls to confirm the actual outcome. The public faucet claim discloses
 its mint amount. Deposit, withdrawal, order price, order size, and fill amounts use ciphertext handles.

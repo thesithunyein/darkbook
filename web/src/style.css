@@ -189,10 +189,8 @@ a .lucide {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 2 * clamp(16px, 2.2vw, 32px));
 }
 .main {
-  flex: 1;
   min-width: 0;
 }
 .hero {
@@ -275,7 +273,6 @@ h1 {
 .market-layout,
 .detail-layout {
   display: grid;
-  align-items: start;
   gap: 16px;
 }
 .market-layout {
@@ -289,6 +286,21 @@ h1 {
   padding: clamp(16px, 2.15vw, 30px);
   border-radius: var(--radius);
   background: var(--panel);
+}
+.book-panel,
+.detail-layout > .note {
+  display: flex;
+  flex-direction: column;
+}
+.book-panel .book-footer,
+.detail-layout > .note > a {
+  margin-top: auto;
+}
+.book-panel .book-footer {
+  padding-top: 4px;
+}
+.detail-layout > .note > a {
+  align-self: flex-start;
 }
 .panel-head,
 .actions,
@@ -486,6 +498,30 @@ footer {
 .inputs label {
   margin-bottom: 6px;
 }
+.amount-control {
+  position: relative;
+}
+.amount-control input:not([type='radio']) {
+  padding-inline-end: 56px;
+}
+#max-withdraw {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  min-height: 0;
+  min-width: 44px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 0 9px 9px 0;
+  background: transparent;
+  color: var(--link);
+}
+#max-withdraw:hover:not(:disabled) {
+  background: var(--control);
+}
+.panel[aria-labelledby='vault-title'] .panel-head {
+  flex-wrap: wrap;
+}
 .actions {
   flex-wrap: wrap;
 }
@@ -573,9 +609,10 @@ li + li {
 }
 footer {
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 0 16px;
   min-height: 44px;
-  padding-inline: 4px;
+  padding-inline: 4px 12px;
+  border-top: 1px solid var(--stroke);
   font-size: 0.78rem;
 }
 dialog {
@@ -627,9 +664,6 @@ dialog dd {
     min-height: calc(100dvh - 24px);
     top: 12px;
     padding: 12px;
-  }
-  .workspace {
-    min-height: calc(100dvh - 24px);
   }
   .market-layout,
   .detail-layout {
@@ -696,7 +730,6 @@ dialog dd {
   }
   .workspace {
     width: 100%;
-    min-height: auto;
   }
 }
 @media (max-width: 490px) {

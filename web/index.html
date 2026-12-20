@@ -125,10 +125,10 @@
                 <div class="panel-head">
                   <h2 id="vault-title">Available balances</h2>
                   <button id="reveal-balances" data-wallet type="button">
-                    <i data-lucide="eye" aria-hidden="true"></i>Reveal balances
+                    <i data-lucide="eye" aria-hidden="true"></i><span id="balance-toggle-label">Reveal balances</span>
                   </button>
                 </div>
-                <div class="balances">
+                <div class="balances" aria-live="polite">
                   <div>
                     <img class="asset-icon" src="/darkbook.svg" alt="" width="36" height="36" /><span
                       >cDBK available</span
@@ -149,19 +149,30 @@
                       </select>
                     </div>
                     <div>
-                      <label for="amount">Amount</label
-                      ><input
-                        id="amount"
-                        name="amount"
-                        inputmode="decimal"
-                        autocomplete="off"
-                        placeholder="10.00"
-                        required
-                      />
+                      <label for="amount">Amount</label>
+                      <div class="amount-control">
+                        <input
+                          id="amount"
+                          name="amount"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          placeholder="10.00"
+                          required
+                        />
+                        <button
+                          id="max-withdraw"
+                          data-wallet
+                          type="button"
+                          aria-label="Max withdrawal"
+                          title="Reveal a positive vault balance to use Max withdrawal"
+                        >
+                          Max
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div class="actions">
-                    <button class="primary" type="submit" value="deposit" data-wallet>Deposit</button
+                    <button id="deposit" class="primary" type="submit" value="deposit" data-wallet>Deposit</button
                     ><button type="submit" value="withdraw" data-wallet>Withdraw</button>
                   </div>
                 </form>

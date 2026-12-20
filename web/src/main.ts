@@ -63,6 +63,12 @@ const transferResult = element('transfer-result');
 const reviewDialog = element<HTMLDialogElement>('review-dialog');
 const reviewSummary = element('review-summary');
 const orderForm = element<HTMLFormElement>('order-form');
+const vaultAmount = element<HTMLInputElement>('amount');
+const maxWithdraw = element<HTMLButtonElement>('max-withdraw');
+const depositButton = element<HTMLButtonElement>('deposit');
+type BalanceSnapshot = { handle: Hex; amount: bigint };
+let balances: Record<Token, BalanceSnapshot> | undefined;
+let maxSelected = false;
 type OrderDraft = { side: number; price: bigint; size: bigint; ttl: bigint };
 let draft: OrderDraft | undefined;
 let provider: Provider | undefined;
@@ -123,11 +129,25 @@ function renderControls() {
     button.disabled = busy || !connectedAccount || !marketReady;
   });
   element<HTMLButtonElement>('cancel-order').disabled ||= !selectedOrder?.live;
+  const available = balances?.[tokenSelection()].amount;
+  maxWithdraw.disabled ||= !available;
+  maxWithdraw.title = available
+    ? 'Use the entire available vault balance for withdrawal'
+    : 'Reveal a positive vault balance to use Max withdrawal';
+  depositButton.disabled ||= maxSelected;
+}
+
+function clearMax() {
+  if (maxSelected) vaultAmount.value = '';
+  maxSelected = false;
 }
 
 function hideBalances() {
+  balances = undefined;
+  clearMax();
   element('base-balance').textContent = 'Hidden';
   element('quote-balance').textContent = 'Hidden';
+  element('balance-toggle-label').textContent = 'Reveal balances';
 }
 
 function setWallet(nextAccount: Address | undefined, nextChain: number) {
@@ -297,6 +317,33 @@ function click(id: string, action: (current: number) => Promise<void>) {
 
 const tokenSelection = () => element<HTMLSelectElement>('token').value as Token;
 
+function readVaultBalance(owner: Address, token: Token) {
+  return publicClient.readContract({
+    address: market,
+    abi: marketAbi,
+    functionName: 'balanceOf',
+    args: [owner, tokens[token]],
+  });
+}
+
+element('token').addEventListener('change', () => {
+  clearMax();
+  renderControls();
+});
+vaultAmount.addEventListener('input', () => {
+  maxSelected = false;
+  renderControls();
+});
+maxWithdraw.addEventListener('click', () => {
+  const token = tokenSelection();
+  const balance = balances?.[token].amount;
+  if (!balance || maxWithdraw.disabled) return;
+  vaultAmount.value = displayAmount(balance);
+  maxSelected = true;
+  renderControls();
+  status(`Filled the amount from your last revealed ${token} balance. Select Withdraw to continue.`);
+});
+
 click('faucet', async (current) => {
   const wallet = activeWallet();
   const token = tokenSelection();
@@ -319,6 +366,15 @@ form('vault-form', async (data, current, submitter) => {
   const amount = amountInput(String(data.get('amount')));
   const owner = wallet.account.address;
   const deposit = (submitter as HTMLButtonElement | null)?.value !== 'withdraw';
+  if (maxSelected) {
+    if (deposit) throw new Error('Select Withdraw to use the available vault balance.');
+    const snapshot = balances?.[token];
+    if (!snapshot || (await readVaultBalance(owner, token)) !== snapshot.handle) {
+      if (session !== current) return;
+      hideBalances();
+      throw new Error('Your available balance changed. Reveal balances again before using Max.');
+    }
+  }
   transferResult.hidden = true;
   lastTransfer = undefined;
   if (deposit) {
@@ -377,21 +433,20 @@ click('reveal-transfer', async (current) => {
 });
 
 click('reveal-balances', async (current) => {
+  if (balances) {
+    hideBalances();
+    status('Vault balances hidden.');
+    return;
+  }
   const wallet = activeWallet();
-  const handles = await Promise.all(
-    Object.values(tokens).map((token) =>
-      publicClient.readContract({
-        address: market,
-        abi: marketAbi,
-        functionName: 'balanceOf',
-        args: [wallet.account.address, token],
-      }),
-    ),
-  );
-  const values = await reveal(wallet, handles, current);
+  const owner = wallet.account.address;
+  const [base, quote] = await Promise.all([readVaultBalance(owner, 'cDBK'), readVaultBalance(owner, 'cTUSD')]);
+  const values = await reveal(wallet, [base, quote], current);
   if (!values) return;
+  balances = { cDBK: { handle: base, amount: values[0] }, cTUSD: { handle: quote, amount: values[1] } };
   element('base-balance').textContent = displayAmount(values[0]);
   element('quote-balance').textContent = displayAmount(values[1]);
+  element('balance-toggle-label').textContent = 'Hide balances';
   status('Vault balances revealed in this browser.');
 });
 
