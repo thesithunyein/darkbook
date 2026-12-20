@@ -90,11 +90,11 @@ baseAmt    = fill × lotSize
 T.remaining -= fill ;  M.remaining -= fill
 buyer.locked  -= quoteAmt ;  seller.locked -= baseAmt
 buyer balance (base)  += baseAmt ;  seller balance (quote) += quoteAmt
-emit Matched(takerId, makerId, fill, quoteAmt)   // encrypted handles; only the two parties can decrypt
+emit Matched(takerId, makerId, fill, quoteAmt)   // encrypted handles for both traders and their configured auditors
 ```
 
 Every step runs the same operations whether `fill` is zero or not. Nothing branches on encrypted values; nothing is
-decrypted. Tests assert that a crossing and a non-crossing placement have identical logs and identical HCU.
+decrypted. Local mock tests compare event structure and HCU for a crossing and a non-crossing placement.
 
 No underflow: `fill` never exceeds either remainder, and each order's locked amount always covers its remainder at
 the settlement price (the maker price is never above a buyer's limit). A token-conservation test checks that the sum
@@ -115,19 +115,22 @@ without decrypting prices. A better-priced order may wait one or more rounds.
 
 ## 5. Who can decrypt what (access-control plan)
 
-| Value                              | Stored as | Decryptable by                                |
-| ---------------------------------- | --------- | --------------------------------------------- |
-| Vault balance (user, token)        | `euint64` | user, user's auditor, contract                |
-| Deposit / withdraw amount          | `euint64` | user (and the token contract)                 |
-| Order price                        | `euint64` | order owner, owner's auditor, contract        |
-| Order size and remaining size      | `euint64` | order owner, owner's auditor, contract        |
-| Fill amount of a match step        | `euint64` | the two counterparties of that step, contract |
-| Quote amount of a match step       | `euint64` | the two counterparties of that step, contract |
-| Anything, by the public / deployer | —         | nobody                                        |
+| Value                              | Stored as | Decryptable by                                    |
+| ---------------------------------- | --------- | ------------------------------------------------- |
+| Vault balance (user, token)        | `euint64` | user, user's auditor, contract                    |
+| Deposit / withdraw amount          | `euint64` | user (and the token contract)                     |
+| Order price                        | `euint64` | order owner, owner's auditor, contract            |
+| Order size and remaining size      | `euint64` | order owner, owner's auditor, contract            |
+| Fill amount of a match step        | `euint64` | both counterparties and their configured auditors |
+| Quote amount of a match step       | `euint64` | both counterparties and their configured auditors |
+| Anything, by the public / deployer | —         | nobody                                            |
 
-Auditor: each user may name one auditor (`setAuditor`). The auditor can decrypt that user's balances and orders
-created while the auditor is set. **Limitation:** FHE access grants cannot be revoked, so clearing the auditor only
-stops access to values created afterwards (tested in `test/DarkBookVault.ts`).
+An authorized reader can divide the quote amount by a nonzero fill to learn the execution price. The execution price
+equals the maker’s limit. The contract uses the encrypted values for computation.
+
+Each user may name an auditor (`setAuditor`). The auditor can decrypt that user’s balances and order or fill values
+granted while the auditor is set. Clearing the auditor stops new grants. Existing grants persist
+(`test/DarkBookVault.ts`).
 
 ## 6. What is public (leak table)
 
@@ -146,13 +149,13 @@ on BSC testnet the coprocessor computes off-chain, and gas parity will be measur
 
 ## 7. Threat model
 
-| Adversary                        | Can see / do                                             | Cannot                                               |
-| -------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
-| Chain observer / MEV searcher    | Everything in section 6                                  | Learn price or size to front-run                     |
-| Another trader (counterparty)    | Their own fill amount and the quote amount they got      | Other orders, the other side's limit price, balances |
-| Contract deployer                | Same as an observer. No admin keys, no upgrade path      | Decrypt anything, move funds                         |
-| Malicious taker probing the book | Post tiny orders to discover prices by whether they fill | See section 8                                        |
-| Auditor                          | Balances/orders of users who chose them                  | Anything else                                        |
+| Adversary                        | Can see / do                                                           | Cannot                                             |
+| -------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
+| Chain observer / MEV searcher    | Everything in section 6                                                | Learn price or size to front-run                   |
+| Another trader (counterparty)    | Their own fill and quote amounts, implying the maker’s price on a fill | Decrypt another trader’s order handles or balances |
+| Contract deployer                | Same as an observer. No admin keys, no upgrade path                    | Decrypt anything, move funds                       |
+| Malicious taker probing the book | Post tiny orders to discover prices by whether they fill               | See section 8                                      |
+| Auditor                          | Granted balances, order values and fills for users who chose them      | Decrypt values outside those grants                |
 
 Trust assumptions: Zama's protocol (coprocessors and KMS threshold decryption) is honest; ERC-7984 token contracts are
 honest. DarkBook has no owner, no pause and no upgrade.

@@ -12,6 +12,13 @@ Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io
 
 [Open the live DarkBook demo](https://darkbook-three.vercel.app/)
 
+## Verified BSC testnet trade
+
+Sell order #2 offered 10 lots. Buy order #3 filled 4 lots (0.04 cDBK) for 4 cTUSD. Both wallets independently
+revealed the fill, and the seller revealed the 6 lots remaining before canceling the order.
+[Matching transaction](https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a) ·
+[Receipts and screenshots](docs/testnet-proof/README.md)
+
 > Status: work in progress. The confidential vault, limit orders, and matching contract are deployed on BSC testnet.
 > The [web demo setup and two-wallet walkthrough](web/README.md) use the existing testnet market.
 
@@ -50,8 +57,10 @@ fill    = crosses ? min(both remaining sizes) : 0  (computed encrypted)
 trade at the resting order's price, move encrypted balances
 ```
 
-The same operations run whether the orders cross or not, so a trade and a non-trade look identical on-chain (this is
-tested). Only the two counterparties can decrypt the fill. Details: [docs/SPEC.md](docs/SPEC.md#4-matching-rules).
+Each comparison uses the same FHE operations whether the fill is zero or positive. Local mock tests compare event
+structure and HCU for both outcomes. The two counterparties and their configured auditors can decrypt the fill and
+quote amount. A nonzero fill reveals the execution price to those readers, which equals the resting order’s limit.
+Details: [docs/SPEC.md](docs/SPEC.md#4-matching-rules).
 
 ## Run it locally
 
