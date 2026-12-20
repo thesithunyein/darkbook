@@ -1,6 +1,5 @@
 import {
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   BookOpen,
   ChartNoAxesColumn,
@@ -686,7 +685,6 @@ showPage();
 createIcons({
   icons: {
     ArrowDownRight,
-    ArrowRight,
     ArrowUpRight,
     BookOpen,
     ChartNoAxesColumn,
