@@ -1,109 +1,159 @@
-# DarkBook
+<p align="center">
+  <a href="https://darkbook-three.vercel.app/">
+    <img src="web/public/darkbook.svg" width="96" height="96" alt="DarkBook logo" />
+  </a>
+</p>
 
-**A peer-to-peer confidential dark pool on BNB Chain, built with Zama FHE.**
+<h1 align="center">DarkBook</h1>
 
-Traders post limit orders whose price and size are encrypted. DarkBook matches orders by comparing encrypted prices
-directly and settles by moving encrypted balances, so **nothing is ever decrypted to trade**: no price oracle, no
-keeper, no public "matched" flag. The two counterparties and their designated auditors can decrypt the fill and
-settlement amounts.
+<p align="center"><strong>Confidential spot trading on BNB Smart Chain.</strong></p>
+<p align="center">Post a limit order without publishing its price or size. DarkBook matches and settles on encrypted values with Zama FHE.</p>
 
-Built for the Zama track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon)
-(Zama Developer Program Mainnet Season 6). Network: BNB Smart Chain testnet (chain 97).
+<p align="center">
+  <a href="https://darkbook-three.vercel.app/"><img alt="Live web app" src="https://img.shields.io/badge/demo-live-236BC1?style=flat-square" /></a>
+  <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon"><img alt="BNB Smart Chain testnet, chain 97" src="https://img.shields.io/badge/BNB_Smart_Chain-testnet_97-F0B90B?style=flat-square" /></a>
+  <a href="https://docs.zama.org/protocol"><img alt="Zama FHE" src="https://img.shields.io/badge/Zama-FHE-E8D53E?style=flat-square" /></a>
+  <a href="https://github.com/thesithunyein/darkbook/actions/workflows/ci.yml"><img alt="GitHub Actions CI" src="https://github.com/thesithunyein/darkbook/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-155BA6?style=flat-square" /></a>
+</p>
 
-[Open the live DarkBook demo](https://darkbook-three.vercel.app/)
+<p align="center">
+  <a href="#for-judges">For judges</a> · <a href="#how-it-works">Architecture</a> ·
+  <a href="#what-stays-private">Confidentiality</a> · <a href="#run-locally">Run locally</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
 
-## Verified BSC testnet trade
+## For judges
 
-Sell order #2 offered 10 lots. Buy order #3 filled 4 lots (0.04 cDBK) for 4 cTUSD. Both wallets independently
-revealed the fill, and the seller revealed the 6 lots remaining before canceling the order.
-[Matching transaction](https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a) ·
-[Receipts and screenshots](docs/testnet-proof/README.md)
+DarkBook is an entry for **Zama — Confidential Onchain Finance** at the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon). The live app runs on **BNB Smart Chain testnet, chain ID 97**, using the cDBK/cTUSD test market.
 
-> Status: work in progress. The confidential vault, limit orders, and matching contract are deployed on BSC testnet.
-> The [web demo setup and two-wallet walkthrough](web/README.md) use the existing testnet market.
+**Start with the verified trade.** Sell order **#2** offered 10 lots at 1 cTUSD per lot. Buy order **#3** took **4 lots (0.04 cDBK) for 4 cTUSD**. Both wallets independently revealed that fill. The seller revealed **6 lots** remaining, canceled the rest, and withdrew **0.96 cDBK** from the vault.
 
-## Why it needs confidentiality
+| What to review                                     | Evidence                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Live demo without connecting a wallet              | [DarkBook Docs](https://darkbook-three.vercel.app/#docs) shows the verified trade and links to its receipt                                                                                                                                                                                                   |
+| Public comparison and encrypted handles            | [Buy order and matching transaction](https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a)                                                                                                                                                                      |
+| Private execution from two wallets                 | [Buyer screenshot](docs/testnet-proof/DarkBook-Buyer-Fill.png) · [Seller screenshot](docs/testnet-proof/DarkBook-Seller-Fill.png)                                                                                                                                                                            |
+| The partial remainder and funds recovery           | [Six lots remaining](docs/testnet-proof/DarkBook-Seller-Remainder.png) · [Cancellation](https://testnet.bscscan.com/tx/0xff3b2c254a9591bf0dbe59a48987c2fb2cb39f93598e9939ed707664f787bbdf) · [Withdrawal](https://testnet.bscscan.com/tx/0x87c157141dd27a650a11527876fba21f47a8f80bf553696443412cc386d4d2ac) |
+| Reproduce the flow with two funded testnet wallets | [Setup and two-wallet steps](web/README.md#reproduce-a-trade) · [Full receipt trail and pitch outline](docs/testnet-proof/README.md)                                                                                                                                                                         |
 
-On a public order book, a large order is visible before it fills. Bots front-run it, the price moves, and the market
-learns the trader's strategy. DarkBook would not work at all with public data: the whole point is that nobody can
-see the price or size.
+The matching receipt identifies the orders that were compared. Both fill fields remain encrypted, and the same event is emitted for a zero fill. The screenshots document the two wallet-authorized reveals. The test also checked Zama’s onchain access list, which granted the fill handle to both traders and denied an unrelated address.
 
-## What stays encrypted, and who can decrypt it
+### Submission checklist
 
-| Data                           | Public | Counterparty         | Owner | Owner's auditor |
-| ------------------------------ | ------ | -------------------- | ----- | --------------- |
-| Vault balances                 | ✗      | ✗                    | ✓     | ✓               |
-| Order price and size           | ✗      | ✗                    | ✓     | ✓               |
-| Fill amount of a trade         | ✗      | ✓ (their own trades) | ✓     | ✓               |
-| That an order exists, its side | ✓      | ✓                    | ✓     | ✓               |
-| Which orders were compared     | ✓      | ✓                    | ✓     | ✓               |
+- [x] Live web app and functioning BSC testnet contracts
+- [x] Contract source, frontend source, and local setup instructions
+- [x] Confirmed testnet receipts, two independent wallet reveals, and a documented access-control check
+- [ ] Three-minute pitch video
+- [ ] X thread or article
 
-Full threat model, leak table and HCU budget: [docs/SPEC.md](docs/SPEC.md).
+## Problem and intended users
 
-## Contracts
+Public limit orders expose a trader’s intended size and price before execution. For a DAO treasury rebalancing a position, a fund moving inventory, or a large holder managing exposure, those terms can reveal a strategy while the order is still open. DarkBook lets a trader leave a funded order available for a counterparty without publishing those terms.
 
-| Contract                               | Purpose                                                                     |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| `contracts/DarkBookVault.sol`          | Deposits/withdrawals of ERC-7984 tokens, encrypted balances, auditor access |
-| `contracts/test/DarkBookTestToken.sol` | ERC-7984 test token with a public faucet (test asset only)                  |
+Confidentiality matters through execution. Zama FHE compares the buyer’s and seller’s encrypted limits, calculates the fill, and updates encrypted vault balances. Orders can rest until another trader crosses them. The contract uses no external price feed or keeper to decide whether to trade.
 
-## How matching works
+## How it works
 
-When a new order arrives, DarkBook compares it with up to 4 resting orders on the other side:
+```mermaid
+flowchart LR
+    subgraph Client["Trader's browser"]
+        Ticket["Limit order and amount inputs"]
+        SDK["Zama SDK: encrypt inputs and decrypt permitted results"]
+        Wallet["Wallet: sign transactions and decryption permits"]
+        Result["Private balance, remainder and execution"]
+        Ticket --> SDK
+        SDK --> Wallet
+        SDK --> Result
+    end
 
+    subgraph BSC["BNB Smart Chain testnet · chain 97"]
+        Tokens["ERC-7984 test assets: cDBK and cTUSD"]
+        Vault["DarkBook vault: encrypted available and reserved balances"]
+        Book["Encrypted order book: bounded round-robin window"]
+        Match["FHE compare, size and settle at maker price"]
+        Event["Public receipt: order IDs and encrypted result handles"]
+        ACL["Zama ACL: permissions for ciphertext handles"]
+        Tokens -->|Deposit| Vault
+        Vault -->|Withdraw| Tokens
+        Vault -->|Reserve funds| Book
+        Book -->|Compare up to four resting orders| Match
+        Match -->|Credit encrypted balances| Vault
+        Match -->|Every comparison| Event
+        Match -->|Grant result access| ACL
+    end
+
+    subgraph Zama["Zama Protocol"]
+        FHE["FHE coprocessor evaluates operations"]
+        Relayer["Relayer and KMS: authorized user decryption"]
+    end
+
+    Wallet -->|Encrypted inputs and proof| Book
+    Wallet -->|Encrypted token movement| Vault
+    Match -->|Encrypted operations| FHE
+    ACL -->|Access checks| Relayer
+    SDK <-->|Signed permit and authorized result| Relayer
+    Event -.->|Ciphertext handles| SDK
 ```
-crosses = buyer's limit >= seller's limit          (compared encrypted)
-fill    = crosses ? min(both remaining sizes) : 0  (computed encrypted)
-trade at the resting order's price, move encrypted balances
-```
 
-Each comparison uses the same FHE operations whether the fill is zero or positive. Local mock tests compare event
-structure and HCU for both outcomes. The two counterparties and their configured auditors can decrypt the fill and
-quote amount. A nonzero fill reveals the execution price to those readers, which equals the resting order’s limit.
-Details: [docs/SPEC.md](docs/SPEC.md#4-matching-rules).
+1. **Fund the vault.** The wallet authorizes DarkBook as an operator and deposits confidential ERC-7984 test tokens.
+2. **Submit an order.** The browser encrypts the price and size. The vault reserves the needed balance without exposing the amount.
+3. **Compare and settle.** The new order visits up to four eligible orders on the other side in round-robin order. When limits cross, the smaller remaining size fills at the resting order’s price. The contract records the settlement in encrypted vault balances.
+4. **Reveal or exit.** A trader can authorize decryption in the app, cancel any remaining order, and withdraw available tokens.
 
-## Run it locally
+[Matching rules, custody model, and HCU budget](docs/SPEC.md)
 
-Requires Node.js ≥ 22.
+## What stays private
+
+| Data                                                             | Public visibility                          | Authorized readers                                |
+| ---------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Limit price, size, and remainder                                 | Encrypted handles                          | Order owner and their configured auditor          |
+| Available vault balances                                         | Encrypted handles                          | Vault owner and their configured auditor          |
+| Fill lots and quote amount                                       | Encrypted handles in each comparison event | Both counterparties and their configured auditors |
+| Deposit and withdrawal amounts                                   | Encrypted token transfer handles           | The transferring wallet                           |
+| Order owner, side, timestamps, and compared order IDs            | Public metadata                            | Anyone                                            |
+| Cancellation and the timing and token of a deposit or withdrawal | Public metadata                            | Anyone                                            |
+
+On a positive fill, authorized readers can derive the execution price from the fill lots and quote amount. That price is the maker’s limit. A zero fill uses the same encrypted comparison path. Known limitations include price inference through probing, public order metadata, bounded matching without strict price-time priority, and persistent access to previously granted handles. [Threat model and limitations](docs/SPEC.md#7-threat-model)
+
+## Deployment
+
+The demo uses **BNB Smart Chain testnet**, a four-order matching window, and faucet-minted test assets. Source verification links are available on Sourcify.
+
+| Contract                                      | Purpose                                                             | Testnet deployment                                                                                                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [DarkBook](contracts/DarkBook.sol)            | Encrypted limit orders, comparisons and settlement                  | [BscScan](https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) · [Source verification](https://sourcify.dev/server/repo-ui/97/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) |
+| [DarkBookVault](contracts/DarkBookVault.sol)  | Custody, withdrawals and balance permissions, inherited by DarkBook | Included in the DarkBook deployment                                                                                                                                                                  |
+| [cDBK](contracts/test/DarkBookTestToken.sol)  | Base token and test faucet                                          | [BscScan](https://testnet.bscscan.com/address/0x58A6B4c212A3B069b637643456eD683A6Ee52945) · [Source verification](https://sourcify.dev/server/repo-ui/97/0x58A6B4c212A3B069b637643456eD683A6Ee52945) |
+| [cTUSD](contracts/test/DarkBookTestToken.sol) | Quote token and test faucet                                         | [BscScan](https://testnet.bscscan.com/address/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9) · [Source verification](https://sourcify.dev/server/repo-ui/97/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9) |
+
+[Deployment and verification guide](docs/DEPLOY.md)
+
+## Run locally
+
+Use Node.js **22.23.4 or newer** and npm **10 or newer**.
 
 ```bash
-npm install
+npm ci
 npm run compile
-npm test               # 60 tests, local FHE mock
-npm run test:coverage
+npm test
 ```
 
-If your machine cannot download the Solidity compiler, use the bundled solcjs:
-`SOLC_PATH=$PWD/node_modules/solc/soljson.js npm test`.
-
-## Deploy to BSC testnet
-
-Step-by-step guide: [docs/DEPLOY.md](docs/DEPLOY.md). In short:
+Start the web app against the existing testnet market:
 
 ```bash
-npx hardhat keystore set BSC_TESTNET_RPC_URL
-npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY   # a testnet-only key
-npx hardhat keystore set BSCSCAN_API_KEY
-npm run limits:bscTestnet    # reads Zama's HCU limits on chain 97, recommends a match window
-npm run deploy:bscTestnet    # deploys cDBK + cTUSD test tokens and DarkBook
-npm run verify:bscTestnet
+npm ci --prefix web
+npm run dev --prefix web
 ```
 
-Deployed on BNB Smart Chain testnet (chain 97), match window 4. Source verified on Sourcify.
+Run `npm run test:coverage` for local mock coverage and `npm run build --prefix web` for the static frontend build. The contract tests exercise partial fills, price improvement, balance conservation, and decryption access controls in the local FHE mock. The [testnet proof](docs/testnet-proof/README.md) records the separate live-wallet run.
 
-| Contract            | Address                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| DarkBook            | [`0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36`](https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) |
-| cDBK (base, test)   | [`0x58A6B4c212A3B069b637643456eD683A6Ee52945`](https://testnet.bscscan.com/address/0x58A6B4c212A3B069b637643456eD683A6Ee52945) |
-| cTUSD (quote, test) | [`0xdf45ba93cA63f1cA5520040C22CfF093991e71d9`](https://testnet.bscscan.com/address/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9) |
+## Security and mainnet status
 
-Verified source: [DarkBook](https://sourcify.dev/server/repo-ui/97/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36) ·
-[cDBK](https://sourcify.dev/server/repo-ui/97/0x58A6B4c212A3B069b637643456eD683A6Ee52945) ·
-[cTUSD](https://sourcify.dev/server/repo-ui/97/0xdf45ba93cA63f1cA5520040C22CfF093991e71d9)
+DarkBook is a testnet prototype. The matching design relies on Zama’s coprocessor and threshold decryption and on the configured ERC-7984 assets. Before mainnet, DarkBook needs an independent review of accounting and access control, load testing at the matching-window limit, and validation with production assets. See the [security policy](SECURITY.md) for private reporting and the [specification](docs/SPEC.md) for the threat model.
 
-## Credits
+## License and conduct
 
-Scaffolded from [zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template)
-(BSD-3-Clause-Clear, see `LICENSE-fhevm-hardhat-template`). Uses
-[OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) (ERC-7984).
-DarkBook code is MIT licensed.
+DarkBook’s code is [MIT licensed](LICENSE). The [Zama Hardhat template license](LICENSE-fhevm-hardhat-template) remains in the repository. The project uses [OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts) and the [Zama Protocol](https://docs.zama.org/protocol).
+
+Project discussions and contributions follow the [Code of Conduct](CODE_OF_CONDUCT.md).
