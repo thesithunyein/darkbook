@@ -62,6 +62,20 @@
                     <i data-lucide="refresh-cw" aria-hidden="true"></i>
                   </button>
                 </div>
+                <section class="market-activity" aria-labelledby="activity-title">
+                  <div class="activity-head">
+                    <div>
+                      <h3 id="activity-title">Market activity</h3>
+                      <p class="hint">Latest 24 order submissions by UTC date</p>
+                    </div>
+                    <div class="activity-legend" id="activity-legend" hidden>
+                      <span class="activity-buy">Buy <strong id="activity-buy-count"></strong></span>
+                      <span class="activity-sell">Sell <strong id="activity-sell-count"></strong></span>
+                    </div>
+                  </div>
+                  <p class="activity-status" id="activity-status" role="status">Loading activity…</p>
+                  <ol class="activity-chart" id="activity-chart" aria-label="Buy and sell submissions by date" tabindex="0" hidden></ol>
+                </section>
                 <div class="order-table" tabindex="0" role="region" aria-label="Listed orders">
                   <table>
                     <thead>

@@ -38,6 +38,7 @@ import {
   marketAbi,
   publicClient,
   readOrder,
+  readRecentOrderSubmissions,
   tokenAbi,
   tokens,
   verifyMarket,
@@ -595,7 +596,62 @@ function bookMessage(message: string) {
   cell.textContent = message;
 }
 
+const activityDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+let loadingActivity = false;
+async function refreshActivity() {
+  if (loadingActivity) return;
+  loadingActivity = true;
+  const chart = element<HTMLOListElement>('activity-chart');
+  const message = element('activity-status');
+  const legend = element('activity-legend');
+  try {
+    const submissions = await readRecentOrderSubmissions();
+    const days = new Map<number, { buy: number; sell: number }>();
+    let totalBuys = 0;
+    for (const { side, createdAt } of submissions) {
+      const day = Number(createdAt / 86_400n) * 86_400_000;
+      const counts = days.get(day) ?? { buy: 0, sell: 0 };
+      if (side === 0) {
+        counts.buy++;
+        totalBuys++;
+      } else counts.sell++;
+      days.set(day, counts);
+    }
+    const peak = Math.max(1, ...Array.from(days.values(), ({ buy, sell }) => Math.max(buy, sell)));
+    const bars = Array.from(days, ([day, { buy, sell }]) => {
+      const date = activityDate.format(day);
+      const group = document.createElement('li');
+      group.title = `${date} UTC — Buy ${buy}, Sell ${sell}`;
+      group.style.setProperty('--buy-ratio', String(buy / peak));
+      group.style.setProperty('--sell-ratio', String(sell / peak));
+      const label = document.createElement('span');
+      label.className = 'activity-date';
+      label.textContent = date;
+      const summary = document.createElement('span');
+      summary.className = 'sr-only';
+      summary.textContent = `: ${buy} buys, ${sell} sells`;
+      group.append(label, summary);
+      return group;
+    });
+    chart.replaceChildren(...bars);
+    chart.hidden = bars.length === 0;
+    legend.hidden = chart.hidden;
+    element('activity-buy-count').textContent = String(totalBuys);
+    element('activity-sell-count').textContent = String(submissions.length - totalBuys);
+    message.textContent = 'No order submissions yet.';
+    message.hidden = !chart.hidden;
+  } catch {
+    message.textContent = chart.hidden
+      ? 'Couldn’t load market activity. Use the refresh button to retry.'
+      : 'Couldn’t refresh market activity. Showing the last update.';
+    message.hidden = false;
+  } finally {
+    loadingActivity = false;
+  }
+}
+
 async function refreshBook() {
+  void refreshActivity();
   const request = ++bookRequest;
   element<HTMLButtonElement>('refresh').disabled = true;
   bookMessage('Loading market…');
@@ -616,7 +672,7 @@ async function refreshBook() {
       .flat()
       .sort((a, b) => (a > b ? -1 : 1))
       .slice(0, 12);
-    const orders = await Promise.all(ids.map(readOrder));
+    const orders = await Promise.all(ids.map((id) => readOrder(id)));
     if (request !== bookRequest) return;
     if (!orders.length) {
       bookMessage('No listed orders. Place an order to open the market.');
@@ -744,6 +800,7 @@ window.addEventListener('hashchange', () => {
   closeReview();
   showPage();
   window.scrollTo(0, 0);
+  if (location.hash === '#markets' || !location.hash) void refreshActivity();
 });
 showPage();
 createIcons({
@@ -766,3 +823,8 @@ createIcons({
 });
 renderControls();
 void refreshBook();
+window.setInterval(() => {
+  if (!document.hidden && !document.querySelector<HTMLElement>('[data-view="markets"]')?.hidden) {
+    void refreshActivity();
+  }
+}, 45_000);
