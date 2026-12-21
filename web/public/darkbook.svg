@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
     <linearGradient id="face" x1="13" y1="16" x2="44" y2="51" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#C1F0FF"/>
-      <stop offset=".35" stop-color="#5BC7FF"/>
-      <stop offset=".72" stop-color="#1876F3"/>
-      <stop offset="1" stop-color="#1745B9"/>
+      <stop stop-color="#F4DFFF"/>
+      <stop offset=".35" stop-color="#D3A8FF"/>
+      <stop offset=".72" stop-color="#9D65EF"/>
+      <stop offset="1" stop-color="#6033AE"/>
     </linearGradient>
     <linearGradient id="spine" x1="32" y1="18" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1F62E2"/>
-      <stop offset=".6" stop-color="#4DBDFF"/>
-      <stop offset="1" stop-color="#0F399F"/>
+      <stop stop-color="#7041C6"/>
+      <stop offset=".6" stop-color="#BC87FF"/>
+      <stop offset="1" stop-color="#542A98"/>
     </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="32" fill="#081423"/>
+  <circle cx="32" cy="32" r="32" fill="#21182C"/>
   <path d="M14 21.5 31.8 15 49 21.4v23l-17.2 6.7L14 44.4V21.5Z" fill="url(#face)"/>
   <path d="M31.8 15 49 21.4v23l-17.2 6.7V15Z" fill="url(#spine)"/>
-  <path d="m14 21.5 17.8 6.2L49 21.4M31.8 27.7v23.4" stroke="#D0F3FF" stroke-opacity=".75" stroke-linejoin="round"/>
-  <path d="m18 32.5 9.7 3.5M18 37.5l9.7 3.5m8.1-5.1 9.1-3.5m-9.1 8.5 9.1-3.5" stroke="#071C56" stroke-opacity=".74" stroke-width="1.6" stroke-linecap="round"/>
-  <path d="M14 21.5 31.8 15 49 21.4" stroke="#E3FBFF" stroke-width="1" stroke-linejoin="round"/>
+  <path d="m14 21.5 17.8 6.2L49 21.4M31.8 27.7v23.4" stroke="#EDD5FF" stroke-opacity=".75" stroke-linejoin="round"/>
+  <path d="m18 32.5 9.7 3.5M18 37.5l9.7 3.5m8.1-5.1 9.1-3.5m-9.1 8.5 9.1-3.5" stroke="#26113F" stroke-opacity=".74" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M14 21.5 31.8 15 49 21.4" stroke="#F8ECFF" stroke-width="1" stroke-linejoin="round"/>
 </svg>
