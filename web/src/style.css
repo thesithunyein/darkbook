@@ -11,11 +11,14 @@
   --stroke: #dce4ee;
   --field-stroke: #7c8fa7;
   --ink: #142238;
-  --muted: #485970;
+  --muted: #364b68;
   --link: #173e75;
   --accent: #173a70;
   --accent-hover: #24518a;
   --accent-ink: #ffffff;
+  --disabled-bg: #e5edf8;
+  --disabled-ink: #3b5273;
+  --disabled-stroke: #8295b0;
   --buy: #11633f;
   --buy-bg: #e5f4eb;
   --sell: #9d3044;
@@ -75,10 +78,6 @@ button {
 }
 button:hover:not(:disabled) {
   border-color: var(--link);
-}
-button:disabled {
-  opacity: 0.56;
-  cursor: default;
 }
 .primary {
   background: var(--accent);
@@ -192,6 +191,13 @@ a .lucide {
 }
 .rail-wallet button:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+button:disabled,
+.rail-wallet button:disabled {
+  background: var(--disabled-bg);
+  border-color: var(--disabled-stroke);
+  color: var(--disabled-ink);
+  cursor: not-allowed;
 }
 
 .workspace {
@@ -390,7 +396,7 @@ select {
 }
 input::placeholder {
   color: var(--muted);
-  opacity: 0.78;
+  opacity: 1;
 }
 form > button,
 form > .actions {
@@ -529,6 +535,10 @@ footer {
 }
 #max-withdraw:hover:not(:disabled) {
   background: var(--control);
+}
+#max-withdraw:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
 }
 .panel[aria-labelledby='vault-title'] .panel-head {
   flex-wrap: wrap;
