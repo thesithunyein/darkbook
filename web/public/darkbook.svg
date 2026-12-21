@@ -12,7 +12,7 @@
       <stop offset="1" stop-color="#122F5A"/>
     </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="32" fill="#E6EEFB"/>
+  <circle cx="32" cy="32" r="32" fill="#203652"/>
   <path d="M14 21.5 31.8 15 49 21.4v23l-17.2 6.7L14 44.4V21.5Z" fill="url(#face)"/>
   <path d="M31.8 15 49 21.4v23l-17.2 6.7V15Z" fill="url(#spine)"/>
   <path d="m14 21.5 17.8 6.2L49 21.4M31.8 27.7v23.4" stroke="#DFECFF" stroke-opacity=".85" stroke-linejoin="round"/>

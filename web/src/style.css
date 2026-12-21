@@ -1,28 +1,28 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400..750&display=swap');
 
 :root {
-  color-scheme: light;
-  --canvas: #dce8fa;
-  --rail: #ffffff;
-  --rail-active: #e6eefb;
-  --panel: #ffffff;
-  --raised: #f7f9fc;
-  --control: #edf2f8;
-  --stroke: #dce4ee;
-  --field-stroke: #7c8fa7;
-  --ink: #102241;
-  --muted: #2c4261;
-  --link: #153766;
-  --accent: #102c58;
-  --accent-hover: #1e4479;
+  color-scheme: dark;
+  --canvas: #0b111b;
+  --rail: #111b29;
+  --rail-active: #203652;
+  --panel: #141e2d;
+  --raised: #192638;
+  --control: #22324a;
+  --stroke: #30445f;
+  --field-stroke: #6d87a8;
+  --ink: #f2f6fd;
+  --muted: #b4c4da;
+  --link: #a7caff;
+  --accent: #2e62b2;
+  --accent-hover: #356dbf;
   --accent-ink: #ffffff;
-  --disabled-bg: #e5edf8;
-  --disabled-ink: #2b4262;
-  --disabled-stroke: #8295b0;
-  --buy: #11633f;
-  --buy-bg: #e5f4eb;
-  --sell: #9d3044;
-  --sell-bg: #fcebee;
+  --disabled-bg: #23344e;
+  --disabled-ink: #b1c4df;
+  --disabled-stroke: #587394;
+  --buy: #83e7b7;
+  --buy-bg: #15382f;
+  --sell: #ffb0be;
+  --sell-bg: #402634;
   --radius: 24px;
   font:
     16px 'Geist',
@@ -257,7 +257,7 @@ h1 {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--canvas);
 }
 .pair-mark img {
   width: 24px;
@@ -646,7 +646,7 @@ dialog {
   box-shadow: 0 20px 80px #0008;
 }
 dialog::backdrop {
-  background: #14223873;
+  background: #080d17b8;
 }
 dialog dl {
   display: grid;
