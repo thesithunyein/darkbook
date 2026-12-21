@@ -76,6 +76,8 @@ let account: Address | undefined;
 let chainId = 0;
 let session = 0;
 let busy = false;
+let revealInProgress = false;
+let revealConnectionInterrupted = false;
 let marketReady = false;
 let selectedOrder: Awaited<ReturnType<typeof readOrder>> | undefined;
 let selectedId: bigint | undefined;
@@ -224,9 +226,42 @@ async function confirmed(hash: Hex, current: number) {
 async function reveal(wallet: Wallet, handles: readonly Hex[], current: number, contract?: Address) {
   await assertWallet(wallet, current);
   status('Waiting for your wallet signature and Zama decryption…');
-  const result = await decrypt(wallet, handles, contract);
-  if (session !== current) return;
-  return result;
+  revealInProgress = true;
+  revealConnectionInterrupted = false;
+  let verified = false;
+  try {
+    const result = await decrypt(wallet, handles, contract);
+    if (session !== current) return;
+    await assertWallet(wallet, current);
+    verified = true;
+    return result;
+  } finally {
+    revealInProgress = false;
+    if (!verified && revealConnectionInterrupted && session === current) {
+      try {
+        await assertWallet(wallet, current);
+      } catch {
+        if (session === current) {
+          setWallet(undefined, 0);
+          status('Wallet access changed. Reconnect your wallet to reveal private values.');
+        }
+      }
+    }
+  }
+}
+
+function handleWalletDisconnect() {
+  if (revealInProgress) {
+    // A wallet prompt can briefly interrupt the provider. Clear existing private
+    // values and let the reveal verify the account and chain before displaying new ones.
+    revealConnectionInterrupted = true;
+    hideBalances();
+    fillsList.replaceChildren();
+    if (selectedOrder) element('order-summary').textContent = 'Reveal the order to view its private details.';
+    return;
+  }
+  setWallet(undefined, 0);
+  status('Wallet disconnected.');
 }
 
 function connectEvents(injected: Provider) {
@@ -236,18 +271,24 @@ function connectEvents(injected: Provider) {
   injected.on('accountsChanged', (addresses) => {
     if (provider !== injected) return;
     const first = addresses[0];
-    setWallet(first ? getAddress(first) : undefined, chainId);
-    status(first ? 'Wallet account changed.' : 'Wallet disconnected.');
+    if (!first) {
+      handleWalletDisconnect();
+      return;
+    }
+    const next = getAddress(first);
+    if (next === account) return;
+    setWallet(next, chainId);
+    status('Wallet account changed.');
   });
   injected.on('chainChanged', (hexChain) => {
-    if (provider !== injected) return;
-    setWallet(account, Number(hexChain));
+    const next = Number(hexChain);
+    if (provider !== injected || next === chainId) return;
+    setWallet(account, next);
     status(chainId === chain.id ? 'Connected to BSC testnet.' : 'Switch to BSC testnet to trade.');
   });
   injected.on('disconnect', () => {
     if (provider !== injected) return;
-    setWallet(undefined, 0);
-    status('Wallet disconnected.');
+    handleWalletDisconnect();
   });
 }
 
