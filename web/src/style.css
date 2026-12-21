@@ -2,18 +2,19 @@
 
 :root {
   color-scheme: dark;
-  --canvas: #17121f;
-  --rail: #523769;
-  --rail-active: #30213e;
-  --panel: #21182c;
-  --raised: #281f36;
-  --control: #352546;
-  --stroke: #7b6991;
-  --ink: #f8f2ff;
-  --muted: #c5b6d1;
-  --link: #d9bdff;
-  --accent: #6843a8;
-  --accent-hover: #7450b3;
+  --canvas: #161814;
+  --rail: #333c2c;
+  --rail-active: #232b1f;
+  --panel: #1e211b;
+  --raised: #272b23;
+  --control: #31362b;
+  --stroke: #747b69;
+  --ink: #f7f4e9;
+  --muted: #c6c9b9;
+  --link: #f1d17c;
+  --accent: #e9c45f;
+  --accent-hover: #f6d683;
+  --accent-ink: #242015;
   --buy: #82efbd;
   --buy-bg: #10372f;
   --sell: #ffb1bb;
@@ -81,6 +82,7 @@ button:disabled {
 .primary {
   background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-ink);
 }
 .primary:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -625,7 +627,7 @@ dialog {
   box-shadow: 0 20px 80px #0008;
 }
 dialog::backdrop {
-  background: #110c19b8;
+  background: #11130fb8;
 }
 dialog dl {
   display: grid;
