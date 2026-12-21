@@ -76,6 +76,7 @@ let account: Address | undefined;
 let chainId = 0;
 let session = 0;
 let busy = false;
+let confirmingTransaction = false;
 let revealInProgress = false;
 let revealConnectionInterrupted = false;
 let marketReady = false;
@@ -163,7 +164,7 @@ function setWallet(nextAccount: Address | undefined, nextChain: number) {
   selectedId = undefined;
   lastTransfer = undefined;
   transferResult.hidden = true;
-  transactionLink.hidden = true;
+  transactionLink.hidden ||= !confirmingTransaction || !!nextAccount;
   element('order-detail').hidden = true;
   fillsList.replaceChildren();
   renderControls();
@@ -207,17 +208,34 @@ async function run(action: (current: number) => Promise<void>) {
   }
 }
 
-async function confirmed(hash: Hex, current: number) {
-  if (current === session) {
+async function confirmed(hash: Hex, current: number, label = 'Transaction') {
+  const canShowReceipt = () => current === session || !account;
+  confirmingTransaction = true;
+  if (canShowReceipt()) {
     transactionLink.href = `${explorer}/tx/${hash}`;
     transactionLink.hidden = false;
-    status('Transaction submitted. Waiting for BSC testnet confirmation…');
+    status(current === session
+      ? `${label} submitted. Waiting for BSC testnet confirmation…`
+      : `Wallet disconnected. ${label} submitted. Waiting for BSC testnet confirmation…`);
   }
   let receipt: TransactionReceipt;
   try {
     receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 90_000 });
   } catch {
+    if (current !== session && !account) {
+      status(`Wallet disconnected. ${label} confirmation is pending. Check the transaction link.`, true);
+    }
     throw new Error('Confirmation is taking longer than expected. Check the transaction link before retrying.');
+  } finally {
+    confirmingTransaction = false;
+  }
+  if (current !== session && !account) {
+    status(
+      receipt.status === 'success'
+        ? `Wallet disconnected. ${label} confirmed on BSC testnet.`
+        : `Wallet disconnected. ${label} reverted. Check the transaction link.`,
+      receipt.status !== 'success',
+    );
   }
   if (receipt.status !== 'success') throw new Error('The transaction reverted. Open the explorer to see its receipt.');
   return receipt;
@@ -260,8 +278,13 @@ function handleWalletDisconnect() {
     if (selectedOrder) element('order-summary').textContent = 'Reveal the order to view its private details.';
     return;
   }
+  if (!account && !chainId) return;
   setWallet(undefined, 0);
-  status('Wallet disconnected.');
+  status(confirmingTransaction
+    ? 'Wallet disconnected. The submitted transaction is still being tracked.'
+    : busy
+      ? 'Wallet disconnected during the request. Check your wallet activity for a transaction before retrying.'
+      : 'Wallet disconnected.');
 }
 
 function connectEvents(injected: Provider) {
@@ -434,7 +457,7 @@ form('vault-form', async (data, current, submitter) => {
         functionName: 'setOperator',
         args: [market, Number(timestamp) + 900],
       });
-      await confirmed(approval, current);
+      await confirmed(approval, current, 'Token approval');
     }
   }
   await assertWallet(wallet, current);
@@ -451,7 +474,7 @@ form('vault-form', async (data, current, submitter) => {
     functionName: deposit ? 'deposit' : 'withdraw',
     args: [tokenAddress, handle, inputProof],
   });
-  const receipt = await confirmed(hash, current);
+  const receipt = await confirmed(hash, current, deposit ? 'Deposit' : 'Withdrawal');
   if (session !== current) return;
   const movement = parseEventLogs({ abi: tokenAbi, eventName: 'ConfidentialTransfer', logs: receipt.logs }).find(
     ({ address, args }) =>
