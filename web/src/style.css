@@ -1,24 +1,25 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400..750&display=swap');
 
 :root {
-  color-scheme: dark;
-  --canvas: #161814;
-  --rail: #333c2c;
-  --rail-active: #232b1f;
-  --panel: #1e211b;
-  --raised: #272b23;
-  --control: #31362b;
-  --stroke: #747b69;
-  --ink: #f7f4e9;
-  --muted: #c6c9b9;
-  --link: #f1d17c;
-  --accent: #e9c45f;
-  --accent-hover: #f6d683;
-  --accent-ink: #242015;
-  --buy: #82efbd;
-  --buy-bg: #10372f;
-  --sell: #ffb1bb;
-  --sell-bg: #452534;
+  color-scheme: light;
+  --canvas: #faf6f0;
+  --rail: #fffdfa;
+  --rail-active: #ffebd9;
+  --panel: #ffffff;
+  --raised: #fcf8f3;
+  --control: #f7eee4;
+  --stroke: #e6d9cd;
+  --field-stroke: #9a7f6c;
+  --ink: #281d16;
+  --muted: #655348;
+  --link: #a03a12;
+  --accent: #f48243;
+  --accent-hover: #f79055;
+  --accent-ink: #2e170b;
+  --buy: #11633f;
+  --buy-bg: #e5f4eb;
+  --sell: #9d3044;
+  --sell-bg: #fcebee;
   --radius: 24px;
   font:
     16px 'Geist',
@@ -62,7 +63,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid var(--stroke);
+  border: 1px solid var(--field-stroke);
   border-radius: 12px;
   min-height: 44px;
   padding: 8px 14px;
@@ -118,6 +119,7 @@ a .lucide {
   border-radius: 30px;
   padding: clamp(12px, 1.45vw, 22px);
   background: var(--rail);
+  border: 1px solid var(--stroke);
 }
 .brand-row {
   display: flex;
@@ -146,8 +148,8 @@ a .lucide {
 .testnet-badge {
   padding: 3px 7px;
   border-radius: 999px;
-  background: var(--buy);
-  color: #08251b;
+  background: var(--buy-bg);
+  color: var(--buy);
   font-size: 0.66rem;
   font-weight: 740;
 }
@@ -176,6 +178,7 @@ a .lucide {
 .nav a:hover,
 .nav a[aria-current='page'] {
   background: var(--rail-active);
+  color: var(--link);
 }
 .rail-wallet {
   margin-top: auto;
@@ -183,8 +186,12 @@ a .lucide {
 .rail-wallet button {
   width: 100%;
   border-radius: 999px;
-  background: var(--panel);
-  border-color: var(--panel);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.rail-wallet button:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .workspace {
@@ -203,6 +210,7 @@ a .lucide {
   padding: clamp(20px, 2.45vw, 36px);
   border-radius: var(--radius);
   background: var(--panel);
+  border: 1px solid var(--stroke);
 }
 h1 {
   margin: 0;
@@ -243,7 +251,7 @@ h1 {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--panel);
+  background: var(--ink);
 }
 .pair-mark img {
   width: 24px;
@@ -288,6 +296,7 @@ h1 {
   padding: clamp(16px, 2.15vw, 30px);
   border-radius: var(--radius);
   background: var(--panel);
+  border: 1px solid var(--stroke);
 }
 .book-panel,
 .detail-layout > .note {
@@ -374,7 +383,7 @@ select {
   min-width: 0;
   min-height: 45px;
   padding: 8px 12px;
-  border: 1px solid var(--stroke);
+  border: 1px solid var(--field-stroke);
   border-radius: 10px;
   background: var(--raised);
   color: var(--ink);
@@ -412,7 +421,7 @@ form > .actions {
   gap: 6px;
   min-height: 48px;
   padding: 7px 10px;
-  border: 1px solid var(--stroke);
+  border: 1px solid var(--field-stroke);
   border-radius: 12px;
   background: var(--raised);
 }
@@ -627,7 +636,7 @@ dialog {
   box-shadow: 0 20px 80px #0008;
 }
 dialog::backdrop {
-  background: #11130fb8;
+  background: #281d1673;
 }
 dialog dl {
   display: grid;
