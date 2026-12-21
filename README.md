@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://darkbook-three.vercel.app/">
+  <a href="https://darkbook.sithunyein.com/">
     <img src="web/public/darkbook.svg" width="96" height="96" alt="DarkBook logo" />
   </a>
 </p>
@@ -10,7 +10,7 @@
 <p align="center">Post a limit order without publishing its price or size. DarkBook matches and settles on encrypted values with Zama FHE.</p>
 
 <p align="center">
-  <a href="https://darkbook-three.vercel.app/"><img alt="Live web app" src="https://img.shields.io/badge/demo-live-236BC1?style=flat-square" /></a>
+  <a href="https://darkbook.sithunyein.com/"><img alt="Live web app" src="https://img.shields.io/badge/demo-live-236BC1?style=flat-square" /></a>
   <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon"><img alt="BNB Smart Chain testnet, chain 97" src="https://img.shields.io/badge/BNB_Smart_Chain-testnet_97-F0B90B?style=flat-square" /></a>
   <a href="https://docs.zama.org/protocol"><img alt="Zama FHE" src="https://img.shields.io/badge/Zama-FHE-E8D53E?style=flat-square" /></a>
   <a href="https://github.com/thesithunyein/darkbook/actions/workflows/ci.yml"><img alt="GitHub Actions CI" src="https://github.com/thesithunyein/darkbook/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
@@ -31,7 +31,7 @@ DarkBook is an entry for **Zama — Confidential Onchain Finance** at the [BNB P
 
 | What to review                                     | Evidence                                                                                                                                                                                                                                                                                                     |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Live demo without connecting a wallet              | [DarkBook Docs](https://darkbook-three.vercel.app/#docs) shows the verified trade and links to its receipt                                                                                                                                                                                                   |
+| Live demo without connecting a wallet              | [DarkBook Docs](https://darkbook.sithunyein.com/#docs) shows the verified trade and links to its receipt                                                                                                                                                                                                   |
 | Public comparison and encrypted handles            | [Buy order and matching transaction](https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a)                                                                                                                                                                      |
 | Private execution from two wallets                 | [Buyer screenshot](docs/testnet-proof/DarkBook-Buyer-Fill.png) · [Seller screenshot](docs/testnet-proof/DarkBook-Seller-Fill.png)                                                                                                                                                                            |
 | The partial remainder and funds recovery           | [Six lots remaining](docs/testnet-proof/DarkBook-Seller-Remainder.png) · [Cancellation](https://testnet.bscscan.com/tx/0xff3b2c254a9591bf0dbe59a48987c2fb2cb39f93598e9939ed707664f787bbdf) · [Withdrawal](https://testnet.bscscan.com/tx/0x87c157141dd27a650a11527876fba21f47a8f80bf553696443412cc386d4d2ac) |

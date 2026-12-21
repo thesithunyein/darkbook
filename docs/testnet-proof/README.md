@@ -1,6 +1,6 @@
 # DarkBook two-wallet testnet proof
 
-[Live app](https://darkbook-three.vercel.app/) · [DarkBook repository](https://github.com/thesithunyein/darkbook) ·
+[Live app](https://darkbook.sithunyein.com/) · [DarkBook repository](https://github.com/thesithunyein/darkbook) ·
 [Deployed contract](https://testnet.bscscan.com/address/0xc9e15e9033007a8113d2Bc3ad5F7403A01E01F36)
 
 On 2026-12-20 UTC, two funded wallets traded through the DarkBook web app on BNB Smart Chain
