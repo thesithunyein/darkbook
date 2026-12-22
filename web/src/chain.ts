@@ -7,7 +7,6 @@ import {
   http,
   isAddressEqual,
   parseAbi,
-  zeroAddress,
   type Address,
   type EIP1193Provider,
   type Hex,
@@ -154,39 +153,8 @@ export function displayAmount(units: bigint) {
   return formatUnits(units, decimals);
 }
 
-export function readOrder(id: bigint, blockNumber?: bigint) {
-  return publicClient.readContract({ address: market, abi: marketAbi, functionName: 'getOrder', args: [id], blockNumber });
-}
-
-export async function readRecentOrderSubmissions() {
-  const blockNumber = await publicClient.getBlockNumber();
-  const orders = new Map<bigint, ReturnType<typeof readOrder>>();
-  const read = (id: bigint) => {
-    const order = orders.get(id) ?? readOrder(id, blockNumber);
-    orders.set(id, order);
-    return order;
-  };
-
-  // The market assigns consecutive IDs and retains orders after they leave the book.
-  let last = 0n;
-  let next = 1n;
-  while (!isAddressEqual((await read(next)).owner, zeroAddress)) {
-    last = next;
-    next *= 2n;
-  }
-  while (last + 1n < next) {
-    const middle = (last + next) / 2n;
-    if (isAddressEqual((await read(middle)).owner, zeroAddress)) next = middle;
-    else last = middle;
-  }
-
-  const count = Number(last < 24n ? last : 24n);
-  return Promise.all(
-    Array.from({ length: count }, async (_, index) => {
-      const { side, createdAt } = await read(last - BigInt(count - 1 - index));
-      return { side, createdAt };
-    }),
-  );
+export function readOrder(id: bigint) {
+  return publicClient.readContract({ address: market, abi: marketAbi, functionName: 'getOrder', args: [id] });
 }
 
 export async function verifyMarket() {

@@ -338,92 +338,27 @@ footer {
 .panel-head p {
   margin: 5px 0 0;
 }
-.market-activity {
-  padding: 13px 14px 10px;
-  margin-bottom: 14px;
-  background: var(--canvas);
+.reference-market {
+  margin-bottom: 22px;
+}
+.reference-market-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+.reference-market-link .lucide {
+  width: 14px;
+  height: 14px;
+}
+.reference-market-chart {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 31vw, 430px);
   border: 1px solid var(--stroke);
   border-radius: 14px;
-}
-.activity-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px 16px;
-}
-.activity-head h3 {
-  margin: 0;
-  font-size: 0.94rem;
-}
-.activity-head .hint {
-  margin: 4px 0 0;
-  font-size: 0.75rem;
-}
-.activity-legend {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.75rem;
-}
-.activity-legend span {
-  border-radius: 6px;
-  padding: 3px 7px;
-  white-space: nowrap;
-}
-.activity-buy {
-  color: var(--buy);
-  background: var(--buy-bg);
-}
-.activity-sell {
-  color: var(--sell);
-  background: var(--sell-bg);
-}
-.activity-chart {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(48px, 1fr);
-  padding: 0;
-  margin: 8px 0 0;
-  overflow-x: auto;
-  list-style: none;
-  background: linear-gradient(var(--stroke), var(--stroke)) 0 40px / 100% 1px no-repeat local;
-}
-.activity-chart li {
-  position: relative;
-  min-width: 0;
-  margin: 0;
-  padding-top: 86px;
-  text-align: center;
-}
-.activity-chart li::before,
-.activity-chart li::after {
-  content: '';
-  position: absolute;
-  inset-inline: calc(50% - 9px);
-}
-.activity-chart li::before {
-  bottom: calc(100% - 40px);
-  height: calc(36px * var(--buy-ratio, 0));
-  background: var(--buy);
-  border-radius: 3px 3px 0 0;
-}
-.activity-chart li::after {
-  top: 41px;
-  height: calc(36px * var(--sell-ratio, 0));
-  background: var(--sell);
-  border-radius: 0 0 3px 3px;
-}
-.activity-date,
-.activity-status {
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-.activity-date {
-  white-space: nowrap;
-}
-.activity-status {
-  margin: 10px 0 2px;
+  background: var(--canvas);
 }
 h2 {
   margin: 0;
