@@ -57,6 +57,7 @@ const walletLabel = element('wallet-label');
 const transactionLink = element<HTMLAnchorElement>('transaction');
 const book = element<HTMLTableSectionElement>('book');
 const hashInput = element<HTMLInputElement>('match-tx');
+const copyMatchTx = element<HTMLButtonElement>('copy-match-tx');
 const fillsList = element<HTMLUListElement>('fills');
 const transferResult = element('transfer-result');
 const reviewDialog = element<HTMLDialogElement>('review-dialog');
@@ -84,6 +85,8 @@ let selectedOrder: Awaited<ReturnType<typeof readOrder>> | undefined;
 let selectedId: bigint | undefined;
 let lastTransfer: { token: Token; handle: Hex } | undefined;
 let bookRequest = 0;
+let bookLoaded = false;
+const transactionHashPattern = /^0x[0-9a-f]{64}$/i;
 const shortAddress = (address: Address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 const pages = {
@@ -546,13 +549,40 @@ function closeReview() {
   if (reviewDialog.open) reviewDialog.close();
 }
 
-form('order-form', async (data) => {
-  activeWallet();
+function orderAmounts(data: FormData) {
   const price = amountInput(String(data.get('price')));
   const size = amountInput(String(data.get('size')), 0);
   if (price > 1_000_000_000n || size > 1_000_000_000n) {
     throw new Error('Maximum order is 1,000 cTUSD per lot and 1 billion lots.');
   }
+  return { price, size };
+}
+
+function updateTicketSummary() {
+  const data = new FormData(orderForm);
+  const buying = data.get('side') === '0';
+  const valueOutput = element('ticket-value');
+  const reserveOutput = element('ticket-reserve');
+  element('ticket-value-label').textContent = buying ? 'Trade size' : 'Value at limit';
+  element('ticket-reserve-label').textContent = buying ? 'Maximum reserve' : 'Base reserved';
+  try {
+    const { price, size } = orderAmounts(data);
+    const base = `${displayAmount(size * lotSize)} cDBK`;
+    const quote = `${displayAmount(price * size)} cTUSD`;
+    valueOutput.textContent = buying ? base : quote;
+    reserveOutput.textContent = buying ? quote : base;
+  } catch {
+    valueOutput.textContent = '—';
+    reserveOutput.textContent = '—';
+  }
+}
+
+orderForm.addEventListener('input', updateTicketSummary);
+orderForm.addEventListener('reset', () => queueMicrotask(updateTicketSummary));
+
+form('order-form', async (data) => {
+  activeWallet();
+  const { price, size } = orderAmounts(data);
   const side = Number(data.get('side'));
   const ttl = BigInt(String(data.get('ttl')));
   draft = { side, price, size, ttl };
@@ -607,6 +637,7 @@ click('confirm-order', async (current) => {
     isAddressEqual(log.address, market),
   );
   hashInput.value = receipt.transactionHash;
+  updateCopyMatchTx();
   orderForm.reset();
   hideBalances();
   if (order) element<HTMLInputElement>('order-id').value = order.args.id.toString();
@@ -624,11 +655,15 @@ function bookMessage(message: string) {
 
 async function refreshBook() {
   const request = ++bookRequest;
-  element<HTMLButtonElement>('refresh').disabled = true;
-  bookMessage('Loading market…');
+  const refresh = element<HTMLButtonElement>('refresh');
+  const update = element('book-update');
+  refresh.disabled = true;
+  if (!bookLoaded) bookMessage('Loading market…');
   try {
-    await verifyMarket();
-    marketReady = true;
+    if (!marketReady) {
+      await verifyMarket();
+      marketReady = true;
+    }
     const sides = await Promise.all(
       [0, 1].map((side) =>
         publicClient.readContract({
@@ -645,6 +680,8 @@ async function refreshBook() {
       .slice(0, 12);
     const orders = await Promise.all(ids.map(readOrder));
     if (request !== bookRequest) return;
+    bookLoaded = true;
+    update.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     if (!orders.length) {
       bookMessage('No listed orders. Place an order to open the market.');
       return;
@@ -658,13 +695,19 @@ async function refreshBook() {
       side.textContent = order.side === 0 ? 'Buy' : 'Sell';
       side.className = order.side === 0 ? 'order-buy' : 'order-sell';
       row.insertCell().textContent = shortAddress(order.owner);
-      row.insertCell().textContent = expiry.getTime() <= Date.now() ? 'Expired' : expiry.toLocaleString();
+      const expiryCell = row.insertCell();
+      const expired = expiry.getTime() <= Date.now();
+      expiryCell.textContent = expired ? 'Expired' : expiry.toLocaleString();
+      expiryCell.classList.toggle('order-expired', expired);
     }
   } catch {
-    if (request === bookRequest) bookMessage('Couldn’t load BSC testnet. Refresh to retry.');
+    if (request === bookRequest) {
+      update.textContent = 'Refresh unavailable';
+      if (!bookLoaded) bookMessage('Couldn’t load BSC testnet. Refresh to retry.');
+    }
   } finally {
     if (request === bookRequest) {
-      element<HTMLButtonElement>('refresh').disabled = false;
+      refresh.disabled = false;
       renderControls();
     }
   }
@@ -722,10 +765,27 @@ click('cancel-order', async (current) => {
   void refreshBook();
 });
 
+function updateCopyMatchTx() {
+  copyMatchTx.disabled = !transactionHashPattern.test(hashInput.value.trim());
+}
+
+hashInput.addEventListener('input', updateCopyMatchTx);
+copyMatchTx.addEventListener('click', async () => {
+  const hash = hashInput.value.trim();
+  if (!transactionHashPattern.test(hash)) return;
+  try {
+    await navigator.clipboard.writeText(hash);
+    status('Transaction hash copied.');
+  } catch {
+    hashInput.select();
+    status('Copy the selected hash with your browser’s Copy command.');
+  }
+});
+
 form('fill-form', async (data, current) => {
   const wallet = activeWallet();
   const hash = String(data.get('hash')).trim();
-  if (!/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error('Enter a full transaction hash beginning with 0x.');
+  if (!transactionHashPattern.test(hash)) throw new Error('Enter a full transaction hash beginning with 0x.');
   fillsList.replaceChildren();
   status('Looking up the order transaction on BSC testnet…');
   const receipt = await publicClient.getTransactionReceipt({ hash: hash as Hex });
@@ -792,4 +852,14 @@ createIcons({
   attrs: { 'aria-hidden': 'true', focusable: 'false' },
 });
 renderControls();
+updateTicketSummary();
 void refreshBook();
+window.setInterval(() => {
+  if (
+    !document.hidden &&
+    (location.hash === '#markets' || !location.hash) &&
+    !element<HTMLButtonElement>('refresh').disabled
+  ) {
+    void refreshBook();
+  }
+}, 30_000);

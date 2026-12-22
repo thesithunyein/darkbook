@@ -52,8 +52,7 @@
             </aside>
 
             <div class="market-layout" data-view="markets">
-              <section class="panel book-panel" aria-labelledby="book-title">
-                <section class="reference-market" aria-labelledby="reference-market-title">
+              <section class="panel reference-market" aria-labelledby="reference-market-title">
                   <div class="panel-head">
                     <div>
                       <h2 id="reference-market-title">BNB / USDT</h2>
@@ -73,36 +72,6 @@
                     loading="lazy"
                     sandbox="allow-scripts allow-same-origin allow-popups"
                   ></iframe>
-                </section>
-                <div class="panel-head">
-                  <div>
-                    <h2 id="book-title">Public order book</h2>
-                    <p class="hint">Order prices and sizes are encrypted.</p>
-                  </div>
-                  <button type="button" id="refresh" title="Refresh order book" aria-label="Refresh order book">
-                    <i data-lucide="refresh-cw" aria-hidden="true"></i>
-                  </button>
-                </div>
-                <div class="order-table" tabindex="0" role="region" aria-label="Listed orders">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Order</th>
-                        <th scope="col">Side</th>
-                        <th scope="col">Trader</th>
-                        <th scope="col">Expiry</th>
-                      </tr>
-                    </thead>
-                    <tbody id="book">
-                      <tr>
-                        <td colspan="4">Loading market…</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div class="book-footer">
-                  <a href="#orders">Manage my orders</a>
-                </div>
               </section>
               <section class="panel ticket" aria-labelledby="order-title">
                 <div class="panel-head">
@@ -133,9 +102,47 @@
                     <option value="86400">1 day</option>
                     <option value="604800">7 days</option>
                   </select>
+                  <dl class="ticket-summary">
+                    <dt id="ticket-value-label">Trade size</dt><dd id="ticket-value">—</dd>
+                    <dt id="ticket-reserve-label">Maximum reserve</dt><dd id="ticket-reserve">—</dd>
+                  </dl>
                   <button type="submit" class="primary" data-wallet>Review order</button>
                 </form>
                 <a href="#vault" class="ticket-link">Fund your vault</a>
+              </section>
+              <section class="panel book-panel" aria-labelledby="book-title">
+                <div class="panel-head">
+                  <div>
+                    <h2 id="book-title">Public order book</h2>
+                    <p class="hint">Showing the latest listed orders. Prices and sizes are encrypted.</p>
+                  </div>
+                  <div class="book-controls">
+                    <span id="book-update" class="hint"></span>
+                    <button type="button" id="refresh" title="Refresh order book" aria-label="Refresh order book">
+                      <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="order-table" tabindex="0" role="region" aria-label="Listed orders">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Side</th>
+                        <th scope="col">Trader</th>
+                        <th scope="col">Expiry</th>
+                      </tr>
+                    </thead>
+                    <tbody id="book">
+                      <tr>
+                        <td colspan="4">Loading market…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="book-footer">
+                  <a href="#orders">Manage my orders</a>
+                </div>
               </section>
             </div>
 
@@ -149,15 +156,21 @@
                 </div>
                 <div class="balances" aria-live="polite">
                   <div>
-                    <img class="asset-icon" src="/darkbook.svg" alt="" width="36" height="36" /><span
-                      >cDBK available</span
-                    ><strong id="base-balance">Hidden</strong>
+                    <div class="asset-label">
+                      <img class="asset-icon" src="/darkbook.svg" alt="" width="36" height="36" />
+                      <span>cDBK available</span>
+                    </div>
+                    <strong id="base-balance">Hidden</strong>
                   </div>
                   <div>
-                    <span class="asset-icon quote-icon"><i data-lucide="coins" aria-hidden="true"></i></span
-                    ><span>cTUSD available</span><strong id="quote-balance">Hidden</strong>
+                    <div class="asset-label">
+                      <span class="asset-icon quote-icon"><i data-lucide="coins" aria-hidden="true"></i></span>
+                      <span>cTUSD available</span>
+                    </div>
+                    <strong id="quote-balance">Hidden</strong>
                   </div>
                 </div>
+                <h3 class="form-heading">Transfer funds</h3>
                 <form id="vault-form">
                   <div class="inputs">
                     <div>
@@ -205,13 +218,11 @@
               </section>
               <section class="panel note" aria-labelledby="funding-title">
                 <h2 id="funding-title">Fund your first order</h2>
-                <ol>
-                  <li>Connect a testnet wallet with tBNB for fees.</li>
-                  <li>Choose cTUSD for a buy or cDBK for a sell, then claim test tokens.</li>
-                  <li>
-                    Deposit the tokens into DarkBook. Your first deposit may ask for a separate operator approval.
-                  </li>
-                </ol>
+                <dl class="info-list">
+                  <div><dt>Buy cDBK</dt><dd>Claim and deposit cTUSD to cover your limit price × lots.</dd></div>
+                  <div><dt>Sell cDBK</dt><dd>Claim and deposit cDBK. Each lot requires 0.01 cDBK.</dd></div>
+                  <div><dt>First deposit</dt><dd>Keep tBNB for fees. MetaMask may ask for a separate operator approval.</dd></div>
+                </dl>
                 <a href="#markets">Back to Markets</a>
               </section>
             </div>
@@ -249,7 +260,10 @@
                 </p>
                 <form id="fill-form">
                   <label for="match-tx">Order transaction hash</label>
-                  <input id="match-tx" name="hash" autocomplete="off" spellcheck="false" placeholder="0x…" required />
+                  <div class="inline">
+                    <input id="match-tx" name="hash" autocomplete="off" spellcheck="false" placeholder="0x…" required />
+                    <button type="button" id="copy-match-tx" disabled>Copy hash</button>
+                  </div>
                   <button type="submit" class="primary" data-wallet>Reveal execution</button>
                 </form>
                 <ul id="fills" aria-live="polite"></ul>
@@ -260,17 +274,19 @@
               <section class="panel note testnet-proof" aria-labelledby="testnet-proof-title">
                 <h2 id="testnet-proof-title">Verified testnet trade</h2>
                 <p>
-                  Sell order #2 offered 10 lots. Buy order #3 filled 4 lots (0.04 cDBK) for 4 cTUSD. Both wallets
-                  independently revealed the same result, and the seller revealed 6 lots remaining.
+                  Buy order #3 filled against sell order #2. Both wallets independently revealed the same result.
                 </p>
-                <p>
-                  The public transaction records which orders were compared and carries encrypted fill and quote
-                  handles.
-                </p>
-                <a
+                <dl class="proof-stats">
+                  <div><dt>Sell order</dt><dd>10 lots</dd></div>
+                  <div><dt>Filled</dt><dd>4 lots</dd></div>
+                  <div><dt>Quote paid</dt><dd>4 cTUSD</dd></div>
+                  <div><dt>Seller remainder</dt><dd>6 lots</dd></div>
+                </dl>
+                <div class="proof-links"><a
                   href="https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a"
                   >View the matching transaction <i data-lucide="external-link" aria-hidden="true"></i
-                ></a>
+                ></a><a href="https://github.com/thesithunyein/darkbook/blob/main/docs/testnet-proof/README.md"
+                  >All receipts <i data-lucide="external-link" aria-hidden="true"></i></a></div>
               </section>
               <section class="panel note" aria-labelledby="demo-title">
                 <h2 id="demo-title">Two-wallet demo</h2>
@@ -290,14 +306,11 @@
               </section>
               <section class="panel note" aria-labelledby="privacy-title">
                 <h2 id="privacy-title">What stays private</h2>
-                <p>
-                  DarkBook uses Zama FHE to compare encrypted prices, calculate fills, and settle against encrypted
-                  balances. Both traders and their designated auditors can reveal the amounts for their trade.
-                </p>
-                <p>
-                  Wallet addresses, order sides, expiry, and which orders were compared are visible onchain. The
-                  contract emits a match-attempt event whether the fill is zero or positive.
-                </p>
+                <dl class="info-list">
+                  <div><dt>Encrypted</dt><dd>Limit prices, sizes, vault balances, and executed amounts. Zama FHE compares and settles them while encrypted.</dd></div>
+                  <div><dt>Who can reveal</dt><dd>Each trader can reveal their balances and orders. Both counterparties and their designated auditors can reveal the amounts for their trade.</dd></div>
+                  <div><dt>Public onchain</dt><dd>Wallets, sides, expiry, and comparison attempts. An attempt is recorded for both zero and positive fills.</dd></div>
+                </dl>
                 <a href="https://github.com/thesithunyein/darkbook/blob/main/docs/SPEC.md"
                   >Read the protocol design <i data-lucide="external-link" aria-hidden="true"></i
                 ></a>
