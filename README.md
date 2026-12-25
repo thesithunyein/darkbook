@@ -7,7 +7,9 @@
 <h1 align="center">DarkBook</h1>
 
 <p align="center"><strong>Confidential spot trading on BNB Smart Chain.</strong></p>
-<p align="center">Post a limit order without publishing its price or size. DarkBook matches and settles on encrypted values with Zama FHE.</p>
+<p align="center">Post a limit order without publishing its price or size. DarkBook matches and settles on encrypted values with Zama FHE.
+
+**If price/size were public, the product fails (front-run / strategy leak).** Every order limit, vault balance, and fill amount stays encrypted end-to-end on BSC testnet without an oracle or keeper.</p>
 
 <p align="center">
   <a href="https://darkbook.sithunyein.com/"><img alt="Live web app" src="https://img.shields.io/badge/demo-live-236BC1?style=flat-square" /></a>
@@ -46,6 +48,20 @@ The matching receipt identifies the orders that were compared. Both fill fields 
 - [x] Confirmed testnet receipts, two independent wallet reveals, and a documented access-control check
 - [ ] Three-minute pitch video
 - [ ] X thread or article
+
+**Test coverage & measured HCU budget (local FHE mock, asserted in tests)**
+
+DarkBook ships **59 contract tests** across three suites: `DarkBookMatching.ts` (**20** tests), `DarkBookOrders.ts` (**18** tests), and `DarkBookVault.ts` (**21** tests), including **4 auditor ACL tests** (`setAuditor` grants, clear stops new grants, self-auditor rejected, pre-deposit setup) and indistinguishability checks (zero-fill vs positive fill, funded vs unfunded orders, failed vs succeeded withdrawals).
+
+| Function | HCU total | HCU depth | % of Zama default (`20M` / `5M`) |
+| --- | ---: | ---: | --- |
+| `deposit` | `748,096` | `369,000` | `3.7%` |
+| `withdraw` | `1,301,096` | `760,000` | `6.5%` |
+| `placeOrder` (Sell) | `1,074,064` | `756,000` | `5.4%` |
+| `placeOrder` (Buy) | `1,305,064` | `987,000` | `6.5%` |
+| `cancelOrder` | `162,032` | `162,000` | `0.8%` |
+| Buy + 3 match steps | `8,382,160` | `2,729,000` | `42%` (depth `55%`) |
+| Buy + 4 match steps | `10,741,192` | `3,165,000` | `54%` (depth `63%`) |
 
 ## Problem and intended users
 
@@ -151,6 +167,15 @@ Run `npm run test:coverage` for local mock coverage and `npm run build --prefix 
 ## Security and mainnet status
 
 DarkBook is a testnet prototype. The matching design relies on Zama’s coprocessor and threshold decryption and on the configured ERC-7984 assets. Before mainnet, DarkBook needs an independent review of accounting and access control, load testing at the matching-window limit, and validation with production assets. See the [security policy](SECURITY.md) for private reporting and the [specification](docs/SPEC.md) for the threat model.
+
+**Immutability & trust posture:** All three contracts (`DarkBook`, `DarkBookVault`, `DarkBookTestToken`) are **immutable and non-upgradeable** with **no owner, no admin keys, no pause switch, and no proxy**. Core parameters (`lotSize`, `matchWindow`, `baseToken`, `quoteToken`, `faucetCap`) are `immutable`, and `MAX_SCAN = 16` bounds per-placement iteration. `ReentrancyGuardTransient` guards vault custody transitions.
+
+**What changes for mainnet:**
+- Replace faucet-minted `cDBK` / `cTUSD` with audited production ERC-7984 assets and verified wrappers.
+- Complete an independent security review of FHE accounting, ACL persistence, and rounding bounds.
+- Measure BSC mainnet gas parity (local mock gas includes `CleartextDB` plaintext writes and is not representative of coprocessor execution).
+- Load-test full-book rotation under concurrent `matchWindow = 4` fills, cancels, and `sweep` calls.
+- Document empty/full-book behavior clearly for integrators (out-of-bounds or unfunded orders rest with encrypted size `0` and emit identical events).
 
 ## License and conduct
 
