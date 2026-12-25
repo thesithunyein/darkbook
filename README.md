@@ -33,7 +33,7 @@ DarkBook is an entry for **Zama — Confidential Onchain Finance** at the [BNB P
 
 | What to review                                     | Evidence                                                                                                                                                                                                                                                                                                     |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Live demo without connecting a wallet              | [DarkBook Docs](https://darkbook.sithunyein.com/#docs) shows the verified trade and links to its receipt                                                                                                                                                                                                   |
+| Live demo without connecting a wallet              | [DarkBook Docs](https://darkbook.sithunyein.com/#docs) shows the verified trade and links to its receipt                                                                                                                                                                                                     |
 | Public comparison and encrypted handles            | [Buy order and matching transaction](https://testnet.bscscan.com/tx/0xe1636b80279c2c5b1152e6ef76eaf4e55101cf1ac722795a452dbabe64b29a4a)                                                                                                                                                                      |
 | Private execution from two wallets                 | [Buyer screenshot](docs/testnet-proof/DarkBook-Buyer-Fill.png) · [Seller screenshot](docs/testnet-proof/DarkBook-Seller-Fill.png)                                                                                                                                                                            |
 | The partial remainder and funds recovery           | [Six lots remaining](docs/testnet-proof/DarkBook-Seller-Remainder.png) · [Cancellation](https://testnet.bscscan.com/tx/0xff3b2c254a9591bf0dbe59a48987c2fb2cb39f93598e9939ed707664f787bbdf) · [Withdrawal](https://testnet.bscscan.com/tx/0x87c157141dd27a650a11527876fba21f47a8f80bf553696443412cc386d4d2ac) |
@@ -53,15 +53,15 @@ The matching receipt identifies the orders that were compared. Both fill fields 
 
 DarkBook ships **59 contract tests** across three suites: `DarkBookMatching.ts` (**20** tests), `DarkBookOrders.ts` (**18** tests), and `DarkBookVault.ts` (**21** tests), including **4 auditor ACL tests** (`setAuditor` grants, clear stops new grants, self-auditor rejected, pre-deposit setup) and indistinguishability checks (zero-fill vs positive fill, funded vs unfunded orders, failed vs succeeded withdrawals).
 
-| Function | HCU total | HCU depth | % of Zama default (`20M` / `5M`) |
-| --- | ---: | ---: | --- |
-| `deposit` | `748,096` | `369,000` | `3.7%` |
-| `withdraw` | `1,301,096` | `760,000` | `6.5%` |
-| `placeOrder` (Sell) | `1,074,064` | `756,000` | `5.4%` |
-| `placeOrder` (Buy) | `1,305,064` | `987,000` | `6.5%` |
-| `cancelOrder` | `162,032` | `162,000` | `0.8%` |
-| Buy + 3 match steps | `8,382,160` | `2,729,000` | `42%` (depth `55%`) |
-| Buy + 4 match steps | `10,741,192` | `3,165,000` | `54%` (depth `63%`) |
+| Function            |    HCU total |   HCU depth | % of Zama default (`20M` / `5M`) |
+| ------------------- | -----------: | ----------: | -------------------------------- |
+| `deposit`           |    `748,096` |   `369,000` | `3.7%`                           |
+| `withdraw`          |  `1,301,096` |   `760,000` | `6.5%`                           |
+| `placeOrder` (Sell) |  `1,074,064` |   `756,000` | `5.4%`                           |
+| `placeOrder` (Buy)  |  `1,305,064` |   `987,000` | `6.5%`                           |
+| `cancelOrder`       |    `162,032` |   `162,000` | `0.8%`                           |
+| Buy + 3 match steps |  `8,382,160` | `2,729,000` | `42%` (depth `55%`)              |
+| Buy + 4 match steps | `10,741,192` | `3,165,000` | `54%` (depth `63%`)              |
 
 ## Problem and intended users
 
@@ -171,6 +171,7 @@ DarkBook is a testnet prototype. The matching design relies on Zama’s coproces
 **Immutability & trust posture:** All three contracts (`DarkBook`, `DarkBookVault`, `DarkBookTestToken`) are **immutable and non-upgradeable** with **no owner, no admin keys, no pause switch, and no proxy**. Core parameters (`lotSize`, `matchWindow`, `baseToken`, `quoteToken`, `faucetCap`) are `immutable`, and `MAX_SCAN = 16` bounds per-placement iteration. `ReentrancyGuardTransient` guards vault custody transitions.
 
 **What changes for mainnet:**
+
 - Replace faucet-minted `cDBK` / `cTUSD` with audited production ERC-7984 assets and verified wrappers.
 - Complete an independent security review of FHE accounting, ACL persistence, and rounding bounds.
 - Measure BSC mainnet gas parity (local mock gas includes `CleartextDB` plaintext writes and is not representative of coprocessor execution).

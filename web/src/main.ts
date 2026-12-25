@@ -102,23 +102,25 @@ function showReferenceChart() {
 
   // Host the TradingView chart on its own origin, away from DarkBook's wallet session.
   const url = new URL('https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en');
-  url.hash = encodeURIComponent(JSON.stringify({
-    autosize: true,
-    symbol: 'BINANCE:BNBUSDT',
-    interval: '60',
-    timezone: 'Etc/UTC',
-    theme: 'dark',
-    style: '1',
-    allow_symbol_change: false,
-    hide_side_toolbar: true,
-    hide_volume: false,
-    support_host: 'https://www.tradingview.com',
-    width: '100%',
-    height: '100%',
-    utm_source: location.hostname,
-    utm_medium: 'widget',
-    utm_campaign: 'advanced-chart',
-  }));
+  url.hash = encodeURIComponent(
+    JSON.stringify({
+      autosize: true,
+      symbol: 'BINANCE:BNBUSDT',
+      interval: '60',
+      timezone: 'Etc/UTC',
+      theme: 'dark',
+      style: '1',
+      allow_symbol_change: false,
+      hide_side_toolbar: true,
+      hide_volume: false,
+      support_host: 'https://www.tradingview.com',
+      width: '100%',
+      height: '100%',
+      utm_source: location.hostname,
+      utm_medium: 'widget',
+      utm_campaign: 'advanced-chart',
+    }),
+  );
   frame.src = url.href;
 }
 
@@ -244,9 +246,11 @@ async function confirmed(hash: Hex, current: number, label = 'Transaction') {
   if (canShowReceipt()) {
     transactionLink.href = `${explorer}/tx/${hash}`;
     transactionLink.hidden = false;
-    status(current === session
-      ? `${label} submitted. Waiting for BSC testnet confirmation…`
-      : `Wallet disconnected. ${label} submitted. Waiting for BSC testnet confirmation…`);
+    status(
+      current === session
+        ? `${label} submitted. Waiting for BSC testnet confirmation…`
+        : `Wallet disconnected. ${label} submitted. Waiting for BSC testnet confirmation…`,
+    );
   }
   let receipt: TransactionReceipt;
   try {
@@ -310,11 +314,13 @@ function handleWalletDisconnect() {
   }
   if (!account && !chainId) return;
   setWallet(undefined, 0);
-  status(confirmingTransaction
-    ? 'Wallet disconnected. The submitted transaction is still being tracked.'
-    : busy
-      ? 'Wallet disconnected during the request. Check your wallet activity for a transaction before retrying.'
-      : 'Wallet disconnected.');
+  status(
+    confirmingTransaction
+      ? 'Wallet disconnected. The submitted transaction is still being tracked.'
+      : busy
+        ? 'Wallet disconnected during the request. Check your wallet activity for a transaction before retrying.'
+        : 'Wallet disconnected.',
+  );
 }
 
 function connectEvents(injected: Provider) {
